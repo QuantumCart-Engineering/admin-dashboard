@@ -69,7 +69,7 @@
             <th scope="col">Product</th>
             <th scope="col">SKU</th>
             <th scope="col">Price</th>
-            <th scope="col">Stock</th>
+            <th scope="col">Available stock</th>
             <th scope="col">Status</th>
             <th scope="col"><span class="sr-only">Actions</span></th>
           </tr>
@@ -79,7 +79,11 @@
             <tr>
               <td>
                 <div class="cell-product">
-                  <app-product-thumb [productId]="product.id" [name]="product.name" />
+                  <app-product-thumb
+                    [productId]="product.id"
+                    [name]="product.name"
+                    [images]="product.images ?? []"
+                  />
                   <div>
                     <div class="cell-strong">{{ product.name }}</div>
                     <div class="cell-mono">{{ product.slug }}</div>
@@ -88,7 +92,13 @@
               </td>
               <td class="cell-mono">{{ product.sku }}</td>
               <td class="cell-strong">{{ formatCurrency(product.price) }}</td>
-              <td>{{ product.stock_quantity }}</td>
+              <td>
+                @if (product.stock_unavailable) {
+                  <span class="badge badge-warning">Unavailable</span>
+                } @else {
+                  {{ product.stock_quantity }}
+                }
+              </td>
               <td>
                 <span [class]="toneClass(productStatusTone(product.status))">
                   {{ productStatusLabel(product.status) }}

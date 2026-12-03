@@ -10,9 +10,11 @@ export interface Product {
   price: number;
   sku: string;
   stock_quantity: number;
+  stock_unavailable?: boolean;
   status: ProductStatus;
   created_at: string;
   updated_at: string;
+  images?: ProductImage[];
 }
 
 export interface ProductImage {
@@ -86,7 +88,6 @@ export interface CreateProductPayload {
   description?: string;
   price: number;
   sku: string;
-  stockQuantity: number;
   categoryIds: string[];
 }
 

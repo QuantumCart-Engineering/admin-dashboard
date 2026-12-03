@@ -1,0 +1,80 @@
+<div
+  class="status-select"
+  [class.status-select--open]="open"
+  [class.status-select--disabled]="disabled"
+>
+  <button
+    class="status-select__trigger"
+    type="button"
+    [attr.aria-label]="label"
+    [attr.aria-expanded]="open"
+    aria-haspopup="listbox"
+    [disabled]="disabled"
+    (click)="toggle()"
+  >
+    @if (selectedOption; as option) {
+      <span [class]="toneClass(option.tone ?? 'neutral')">{{ option.label }}</span>
+    } @else {
+      <span class="status-select__placeholder">{{ placeholder }}</span>
+    }
+
+    <svg
+      class="status-select__chevron"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="m6 9 6 6 6-6"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  </button>
+
+  @if (open) {
+    <div class="status-select__menu" role="listbox" [attr.aria-label]="label">
+      <div class="status-select__current">
+        <span class="status-select__current-label">Current</span>
+        <span [class]="toneClass(currentTone)">{{ currentLabel }}</span>
+      </div>
+
+      <div class="status-select__divider" role="presentation"></div>
+
+      @for (option of options; track option.value) {
+        <button
+          class="status-select__option"
+          type="button"
+          role="option"
+          [class.is-selected]="option.value === selected"
+          [class.is-danger]="option.danger"
+          [attr.aria-selected]="option.value === selected"
+          (click)="choose(option)"
+        >
+          <span class="status-select__option-text">
+            <span class="status-select__option-label">{{ option.label }}</span>
+            @if (option.hint) {
+              <span class="status-select__option-hint">{{ option.hint }}</span>
+            }
+          </span>
+
+          @if (option.value === selected) {
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="m5 12 4 4L19 6"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          }
+        </button>
+      }
+    </div>
+  }
+</div>

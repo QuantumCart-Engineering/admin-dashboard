@@ -3,6 +3,7 @@ import {
   formatPeriodLabel,
   isValidIsoDate,
   presetRange,
+  previousRange,
   toIsoDate,
 } from './report-range';
 
@@ -30,6 +31,17 @@ describe('report range utilities', () => {
     expect(presetRange('mtd', new Date(Date.UTC(2026, 5, 10)))).toEqual({
       from: '2026-06-01',
       to: '2026-06-10',
+    });
+  });
+
+  it('computes an equal-length previous period', () => {
+    expect(previousRange({ from: '2026-06-01', to: '2026-06-10' })).toEqual({
+      from: '2026-05-22',
+      to: '2026-05-31',
+    });
+    expect(previousRange({ from: '2026-03-01', to: '2026-03-01' })).toEqual({
+      from: '2026-02-28',
+      to: '2026-02-28',
     });
   });
 

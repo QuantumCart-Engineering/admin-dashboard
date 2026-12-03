@@ -37,6 +37,7 @@ export class ImageGallery {
   @Output() changed = new EventEmitter<void>();
 
   readonly images = signal<ProductImage[]>([]);
+  readonly failedImages = signal<ReadonlySet<string>>(new Set());
   readonly loading = signal(false);
   readonly uploading = signal(false);
   readonly progress = signal(0);
@@ -50,15 +51,21 @@ export class ImageGallery {
     return this.api.resolveUrl(url);
   }
 
+  markImageFailed(imageId: string) {
+    this.failedImages.update((failed) => new Set(failed).add(imageId));
+  }
+
   async load() {
     if (!this._productId) {
       this.images.set([]);
+      this.failedImages.set(new Set());
       return;
     }
     this.loading.set(true);
     try {
       const images = await this.loadImages();
       images.sort((a, b) => a.position - b.position);
+      this.failedImages.set(new Set());
       this.images.set(images);
     } catch {
       // error interceptor surfaces the message
@@ -156,7 +163,9 @@ export class ImageGallery {
     }
     try {
       await new Promise<void>((resolve, reject) => {
-        this.api.remove(this._productId, image.id).subscribe({ next: () => resolve(), error: reject });
+        this.api
+          .remove(this._productId, image.id)
+          .subscribe({ next: () => resolve(), error: reject });
       });
       this.notify.showSuccess('Image deleted');
       this.images.update((list) => list.filter((i) => i.id !== image.id));

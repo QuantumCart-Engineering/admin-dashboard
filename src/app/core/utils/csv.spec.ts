@@ -1,4 +1,4 @@
-import { toCsv, CsvColumn } from './csv';
+import { toCsv, downloadCsv, CsvColumn } from './csv';
 
 interface Row {
   name: string;
@@ -30,5 +30,36 @@ describe('toCsv', () => {
   it('renders null and undefined as empty fields', () => {
     const csv = toCsv([{ name: 'X', units: 0, note: undefined }], columns);
     expect(csv).toBe('Name,Units,Note\r\nX,0,');
+  });
+
+  it('preserves non-ASCII currency characters', () => {
+    const csv = toCsv([{ name: '₹ 1,234.00', units: 1, note: 'café' }], columns);
+    expect(csv).toBe('Name,Units,Note\r\n"₹ 1,234.00",1,café');
+  });
+});
+
+describe('downloadCsv', () => {
+  it('prepends a UTF-8 BOM so spreadsheet apps detect the encoding', async () => {
+    const createObjectURL = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockReturnValue('blob:mock');
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+
+    try {
+      downloadCsv('report.csv', toCsv([{ name: '₹ item', units: 1, note: 'ok' }], columns));
+
+      expect(click).toHaveBeenCalled();
+      const blob = createObjectURL.mock.calls[0]?.[0] as Blob;
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      expect(Array.from(bytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+      expect(await blob.text()).toContain('₹ item');
+    } finally {
+      createObjectURL.mockRestore();
+      revokeObjectURL.mockRestore();
+      click.mockRestore();
+    }
   });
 });

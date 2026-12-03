@@ -2,35 +2,42 @@
   <div class="page-head__text">
     <h1>Inventory</h1>
     <p>
-      Look up the live stock recorded by the inventory service for a product. Inventory is read-only
-      here — it is adjusted by the ordering workflow.
+      Inventory Service is the source of truth for stock. Adjust available stock with a reason;
+      reserved stock is never changed by manual adjustments.
     </p>
   </div>
 </section>
 
 <div class="inventory-layout">
-  <div class="surface">
+  <div class="surface panel">
     <div class="panel-head">
-      <h2>Find a product</h2>
-      <p>Search the catalogue, then select a product to view its inventory.</p>
+      <div>
+        <p class="panel-kicker">Catalogue</p>
+        <h2>Find a product</h2>
+      </div>
+      <p>Search and select a product to manage its stock.</p>
     </div>
     <div class="panel-body">
       <label class="sr-only" for="inventory-search">Search products</label>
-      <input
-        id="inventory-search"
-        class="input"
-        type="search"
-        placeholder="Search by name or SKU…"
-        [formControl]="searchControl"
-      />
+      <div class="search-wrap">
+        <input
+          id="inventory-search"
+          class="input"
+          type="search"
+          placeholder="Search by name or SKU…"
+          [formControl]="searchControl"
+          autocomplete="off"
+        />
+      </div>
 
       @if (searching()) {
-        <div class="search-loading">
-          <app-skeleton height="3rem" />
-          <app-skeleton height="3rem" />
+        <div class="search-loading" aria-live="polite">
+          <app-skeleton height="3.25rem" />
+          <app-skeleton height="3.25rem" />
+          <app-skeleton height="3.25rem" />
         </div>
       } @else if (results().length) {
-        <ul class="result-list">
+        <ul class="result-list" aria-label="Search results">
           @for (product of results(); track product.id) {
             <li>
               <button
@@ -56,59 +63,197 @@
     </div>
   </div>
 
-  <div class="surface">
-    <div class="panel-head">
-      <h2>Stock levels</h2>
-      @if (selected(); as product) {
-        <p>{{ product.name }}</p>
-      } @else {
-        <p>Select a product to view its inventory.</p>
+  <div class="surface panel">
+    <div class="panel-head panel-head--row">
+      <div>
+        <p class="panel-kicker">Stock management</p>
+        <h2>{{ selected() ? selected()!.name : 'Stock levels' }}</h2>
+        <p>
+          @if (selected(); as product) {
+            <span class="cell-mono">{{ product.sku }}</span>
+          } @else {
+            Select a product to view and adjust its inventory.
+          }
+        </p>
+      </div>
+      @if (selected()) {
+        <button class="btn ghost small" type="button" (click)="clearSelection()">Clear selection</button>
       }
     </div>
+
     <div class="panel-body">
       @switch (state()) {
         @case ('idle') {
           <app-empty-state
             title="No product selected"
-            subtitle="Choose a product from the list to see its available and reserved stock."
+            subtitle="Choose a product from the list to view stock levels, apply adjustments, and review history."
           />
         }
         @case ('loading') {
-          <div class="stock-loading">
-            <app-skeleton height="5rem" />
-            <app-skeleton height="5rem" />
+          <div class="stock-loading" aria-live="polite">
+            <div class="stock-grid">
+              <app-skeleton height="6rem" />
+              <app-skeleton height="6rem" />
+              <app-skeleton height="6rem" />
+            </div>
+            <app-skeleton height="12rem" />
           </div>
         }
         @case ('loaded') {
           @if (inventory(); as inv) {
-            <div class="stock-grid">
-              <div class="stock-card">
-                <span class="stat-card__label">Available</span>
-                <span class="stat-card__value">{{ inv.available_quantity }}</span>
-              </div>
-              <div class="stock-card">
-                <span class="stat-card__label">Reserved</span>
-                <span class="stat-card__value">{{ inv.reserved_quantity }}</span>
-              </div>
+            <div class="stock-grid" aria-label="Stock summary">
+              <article class="stock-card stock-card--available">
+                <span class="stock-card__label">Available</span>
+                <span class="stock-card__value">{{ inv.available_quantity }}</span>
+                <span class="stock-card__hint">Sellable now</span>
+              </article>
+              <article class="stock-card stock-card--reserved">
+                <span class="stock-card__label">Reserved</span>
+                <span class="stock-card__value">{{ inv.reserved_quantity }}</span>
+                <span class="stock-card__hint">Held by orders</span>
+              </article>
+              <article class="stock-card stock-card--total">
+                <span class="stock-card__label">Total</span>
+                <span class="stock-card__value">{{ totalStock(inv) }}</span>
+                <span class="stock-card__hint">Available + reserved</span>
+              </article>
             </div>
-            <p class="field-hint">Inventory record ID: <span class="cell-mono">{{ inv.id }}</span></p>
-            <button class="btn ghost small" type="button" (click)="clearSelection()">Clear</button>
+
+            <form class="adjust-form" [formGroup]="adjustForm" (ngSubmit)="submitAdjustment()" novalidate>
+              <div class="adjust-form__head">
+                <div>
+                  <h3>Adjust available stock</h3>
+                  <p>Use a positive delta to add stock or a negative delta to remove stock.</p>
+                </div>
+                <span class="badge badge-primary">Manual adjustment</span>
+              </div>
+
+              <div class="adjust-grid">
+                <div class="field">
+                  <label class="field-label" for="delta">Delta <span class="required">*</span></label>
+                  <input
+                    id="delta"
+                    class="input"
+                    type="number"
+                    step="1"
+                    inputmode="numeric"
+                    formControlName="delta"
+                    placeholder="e.g. 10 or -5"
+                    [attr.aria-invalid]="adjustForm.controls.delta.touched && adjustForm.controls.delta.invalid"
+                  />
+                  @if (adjustForm.controls.delta.touched && adjustForm.controls.delta.invalid) {
+                    <p class="error-text" role="alert">{{ deltaError() }}</p>
+                  } @else {
+                    <p class="field-hint">Non-zero integer. Reserved stock is not affected.</p>
+                  }
+                </div>
+
+                <div class="field">
+                  <label class="field-label" for="reason">Reason <span class="required">*</span></label>
+                  <input
+                    id="reason"
+                    class="input"
+                    type="text"
+                    maxlength="255"
+                    formControlName="reason"
+                    placeholder="e.g. Damaged items removed"
+                    [attr.aria-invalid]="adjustForm.controls.reason.touched && adjustForm.controls.reason.invalid"
+                  />
+                  @if (adjustForm.controls.reason.touched && adjustForm.controls.reason.invalid) {
+                    <p class="error-text" role="alert">{{ reasonError() }}</p>
+                  } @else {
+                    <p class="field-hint">Required for audit history.</p>
+                  }
+                </div>
+              </div>
+
+              <div class="adjust-actions">
+                <button class="btn" type="submit" [disabled]="adjusting()">
+                  {{ adjusting() ? 'Applying adjustment…' : 'Apply adjustment' }}
+                </button>
+                <button
+                  class="btn ghost"
+                  type="button"
+                  [disabled]="adjusting()"
+                  (click)="adjustForm.reset({ delta: null, reason: '' })"
+                >
+                  Reset form
+                </button>
+              </div>
+            </form>
+
+            <div class="history">
+              <div class="history__head">
+                <div>
+                  <h3>Adjustment history</h3>
+                  <p>Recent manual stock changes for this product.</p>
+                </div>
+                <span class="tag">{{ adjustments().length }} record{{ adjustments().length === 1 ? '' : 's' }}</span>
+              </div>
+
+              @if (adjustments().length) {
+                <div class="table-wrap">
+                  <table class="table">
+                    <thead>
+                      <tr>
+                        <th>Time</th>
+                        <th>Delta</th>
+                        <th>Available</th>
+                        <th>Reserved</th>
+                        <th>Reason</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (a of adjustments(); track a.id) {
+                        <tr>
+                          <td class="cell-time">{{ a.created_at | date:'medium' }}</td>
+                          <td>
+                            <span
+                              class="delta-pill"
+                              [class.delta-pill--pos]="a.delta_quantity > 0"
+                              [class.delta-pill--neg]="a.delta_quantity < 0"
+                            >
+                              {{ a.delta_quantity > 0 ? '+' : '' }}{{ a.delta_quantity }}
+                            </span>
+                          </td>
+                          <td>
+                            <span class="stock-change">
+                              <span>{{ a.previous_available_quantity }}</span>
+                              <span class="stock-change__arrow" aria-hidden="true">→</span>
+                              <span class="cell-strong">{{ a.new_available_quantity }}</span>
+                            </span>
+                          </td>
+                          <td>{{ a.reserved_quantity }}</td>
+                          <td class="cell-reason">{{ a.reason }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <p class="field-hint">No adjustments recorded yet.</p>
+              }
+            </div>
           }
         }
         @case ('not-found') {
           <app-empty-state
             title="No inventory record"
-            subtitle="This product does not have an inventory record yet."
+            subtitle="This product does not have an inventory record yet. It will be initialized during product creation or event processing."
           />
         }
         @case ('unavailable') {
           <div class="notice notice--warning" role="alert">
             <strong>Inventory service unavailable</strong>
-            <p>{{ errorMessage() }}</p>
+            <p>{{ errorMessage() || 'The inventory service is not reachable right now.' }}</p>
           </div>
         }
         @case ('error') {
-          <app-error-state title="Could not load inventory" [message]="errorMessage()" (retry)="clearSelection()" />
+          <app-error-state
+            title="Could not load inventory"
+            [message]="errorMessage()"
+            (retry)="retrySelected()"
+          />
         }
       }
     </div>

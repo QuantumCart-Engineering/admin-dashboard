@@ -16,9 +16,7 @@ export const isValidIsoDate = (value: string): boolean => {
   const [year, month, day] = value.split('-').map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
   return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
   );
 };
 
@@ -27,6 +25,16 @@ export const addDays = (value: string, days: number): string => {
   const date = new Date(Date.UTC(year, month - 1, day));
   date.setUTCDate(date.getUTCDate() + days);
   return toIsoDate(date);
+};
+
+export const previousRange = (range: DateRangeValue): DateRangeValue => {
+  const [fromYear, fromMonth, fromDay] = range.from.split('-').map(Number);
+  const [toYear, toMonth, toDay] = range.to.split('-').map(Number);
+  const from = Date.UTC(fromYear, fromMonth - 1, fromDay);
+  const to = Date.UTC(toYear, toMonth - 1, toDay);
+  const days = Math.max(1, Math.round((to - from) / 86_400_000) + 1);
+  const previousTo = addDays(range.from, -1);
+  return { from: addDays(previousTo, -(days - 1)), to: previousTo };
 };
 
 export const presetRange = (preset: RangePreset, today = new Date()): DateRangeValue => {

@@ -28,3 +28,14 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.gallery-item__img--missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--qc-space-3);
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--qc-text-muted);
+  background: linear-gradient(135deg, var(--qc-surface-3) 0%, var(--qc-surface-2) 100%);
+}

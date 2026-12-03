@@ -1,0 +1,359 @@
+<section class="page-head">
+  <div class="page-head__text">
+    <h1>Orders</h1>
+    <p>
+      Review customer orders, inspect delivery and payment details, and move orders through their
+      lifecycle.
+    </p>
+  </div>
+</section>
+
+<div class="surface">
+  <div class="toolbar">
+    <label class="sr-only" for="order-search">Search orders</label>
+    <input
+      id="order-search"
+      class="input toolbar__grow"
+      type="search"
+      placeholder="Search order number, customer, mobile or user ID…"
+      [formControl]="searchControl"
+    />
+
+    <label class="sr-only" for="order-status">Filter by order status</label>
+    <select
+      id="order-status"
+      class="select"
+      [value]="statusFilter()"
+      (change)="onStatusChange($any($event.target).value)"
+    >
+      <option value="">All order statuses</option>
+      @for (status of statusOptions; track status) {
+        <option [value]="status">{{ orderStatusLabel(status) }}</option>
+      }
+    </select>
+
+    <label class="sr-only" for="order-delivery">Filter by delivery status</label>
+    <select
+      id="order-delivery"
+      class="select"
+      [value]="deliveryFilter()"
+      (change)="onDeliveryChange($any($event.target).value)"
+    >
+      <option value="">All delivery statuses</option>
+      @for (status of deliveryOptions; track status) {
+        <option [value]="status">{{ deliveryStatusLabel(status) }}</option>
+      }
+    </select>
+
+    <span class="tag">{{ total() }} orders</span>
+  </div>
+
+  @if (loading()) {
+    <div class="list-loading">
+      @for (row of [1, 2, 3, 4, 5]; track row) {
+        <app-skeleton height="3.5rem" />
+      }
+    </div>
+  } @else if (error()) {
+    <app-error-state
+      title="Could not load orders"
+      message="The order service did not respond. Please try again."
+      (retry)="load()"
+    />
+  } @else if (!orders().length) {
+    <app-empty-state
+      title="No orders found"
+      subtitle="No orders match the current search or filters."
+    />
+  } @else {
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">Order</th>
+            <th scope="col">Customer</th>
+            <th scope="col">Placed</th>
+            <th scope="col">Total</th>
+            <th scope="col">Order status</th>
+            <th scope="col">Delivery</th>
+            <th scope="col"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (order of orders(); track order.id) {
+            <tr>
+              <td>
+                <div class="order-cell">
+                  <span class="cell-strong">{{ order.orderNumber }}</span>
+                  <span class="cell-mono">{{ order.id }}</span>
+                </div>
+              </td>
+              <td>
+                <div class="order-cell">
+                  <span class="cell-strong">{{ customerName(order) }}</span>
+                  <span class="cell-mono">{{ order.deliveryMobile || order.userId }}</span>
+                </div>
+              </td>
+              <td>{{ order.createdAt | date: 'mediumDate' }}</td>
+              <td class="cell-strong">{{ formatCurrency(order.total) }}</td>
+              <td>
+                <span [class]="toneClass(orderStatusTone(order.status))">
+                  {{ orderStatusLabel(order.status) }}
+                </span>
+              </td>
+              <td>
+                <span [class]="toneClass(deliveryStatusTone(order.deliveryStatus))">
+                  {{ deliveryStatusLabel(order.deliveryStatus) }}
+                </span>
+              </td>
+              <td>
+                <div class="table__actions">
+                  <button class="btn ghost small" type="button" (click)="openDetails(order)">
+                    View
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="pager">
+      <span class="pager__info">
+        Page {{ pageIndex() }} of {{ totalPages() || 1 }} · {{ total() }} orders
+      </span>
+      <div class="pager__controls">
+        <button
+          class="btn ghost small"
+          type="button"
+          [disabled]="pageIndex() <= 1 || loading()"
+          (click)="previousPage()"
+        >
+          Previous
+        </button>
+        <button
+          class="btn ghost small"
+          type="button"
+          [disabled]="pageIndex() >= totalPages() || loading()"
+          (click)="nextPage()"
+        >
+          Next
+        </button>
+      </div>
+    </div>
+  }
+</div>
+
+@if (viewing(); as order) {
+  <div class="modal-backdrop" (click)="closeDetails()">
+    <div
+      class="modal wide order-detail"
+      role="dialog"
+      aria-modal="true"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="order-detail__head">
+        <div>
+          <p class="order-detail__kicker">Order details</p>
+          <h2>{{ order.orderNumber }}</h2>
+          <p class="cell-mono">{{ order.id }}</p>
+        </div>
+        <div class="order-detail__badges">
+          <span [class]="toneClass(orderStatusTone(order.status))">
+            {{ orderStatusLabel(order.status) }}
+          </span>
+          <span [class]="toneClass(deliveryStatusTone(order.deliveryStatus))">
+            {{ deliveryStatusLabel(order.deliveryStatus) }}
+          </span>
+        </div>
+      </div>
+
+      @if (detailLoading()) {
+        <div class="detail-loading">
+          <app-skeleton height="7rem" />
+          <app-skeleton height="10rem" />
+          <app-skeleton height="7rem" />
+        </div>
+      } @else if (detailError()) {
+        <div class="detail-error">
+          <p class="error-text" role="alert">Could not load the full order details.</p>
+          <button class="btn ghost small" type="button" (click)="reloadDetails()">Try again</button>
+        </div>
+      } @else {
+        <dl class="detail-grid">
+          <dt>Customer</dt>
+          <dd>{{ customerName(order) }}</dd>
+          <dt>Mobile</dt>
+          <dd>{{ order.deliveryMobile || '—' }}</dd>
+          <dt>User ID</dt>
+          <dd class="cell-mono">{{ order.userId }}</dd>
+          <dt>Placed</dt>
+          <dd>{{ order.createdAt | date: 'medium' }}</dd>
+          <dt>Last updated</dt>
+          <dd>{{ order.updatedAt | date: 'medium' }}</dd>
+          <dt>Items</dt>
+          <dd>{{ itemCount(order) }}</dd>
+        </dl>
+
+        <section class="detail-section">
+          <h3>Delivery address</h3>
+          @for (line of deliveryLines(order); track $index) {
+            <p>{{ line }}</p>
+          } @empty {
+            <p class="muted">No delivery address recorded for this order.</p>
+          }
+        </section>
+
+        <section class="detail-section">
+          <h3>Items</h3>
+          @if (order.items?.length) {
+            <div class="table-wrap">
+              <table class="table detail-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Product</th>
+                    <th scope="col">SKU</th>
+                    <th scope="col">Qty</th>
+                    <th scope="col">Unit price</th>
+                    <th scope="col">Line total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (item of order.items; track item.id) {
+                    <tr>
+                      <td class="cell-strong">{{ item.productName }}</td>
+                      <td class="cell-mono">{{ item.sku }}</td>
+                      <td>{{ item.quantity }}</td>
+                      <td>{{ formatCurrency(item.unitPrice) }}</td>
+                      <td class="cell-strong">{{ formatCurrency(item.lineTotal) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <div class="order-totals">
+              <span
+                >Subtotal <strong>{{ formatCurrency(order.subtotal) }}</strong></span
+              >
+              <span
+                >Total <strong>{{ formatCurrency(order.total) }}</strong></span
+              >
+            </div>
+          } @else {
+            <p class="muted">No items recorded for this order.</p>
+          }
+        </section>
+
+        <section class="detail-section">
+          <h3>Payment</h3>
+          @if (order.payment; as payment) {
+            <dl class="detail-grid">
+              <dt>Status</dt>
+              <dd>
+                <span [class]="toneClass(paymentStatusTone(payment.status))">
+                  {{ paymentStatusLabel(payment.status) }}
+                </span>
+              </dd>
+              <dt>Amount</dt>
+              <dd>{{ formatCurrency(payment.amount, payment.currency) }}</dd>
+              <dt>Method</dt>
+              <dd>{{ payment.paymentMethod || '—' }}</dd>
+              <dt>Provider</dt>
+              <dd>{{ payment.provider || '—' }}</dd>
+              @if (payment.failureReason) {
+                <dt>Failure reason</dt>
+                <dd class="error-text">{{ payment.failureReason }}</dd>
+              }
+            </dl>
+          } @else {
+            <p class="muted">No payment record for this order.</p>
+          }
+
+          <h3>Refund</h3>
+          @if (order.refund; as refund) {
+            <dl class="detail-grid">
+              <dt>Status</dt>
+              <dd>
+                <span [class]="toneClass(refundStatusTone(refund.status))">
+                  {{ refundStatusLabel(refund.status) }}
+                </span>
+              </dd>
+              <dt>Amount</dt>
+              <dd>{{ formatCurrency(refund.amount, refund.currency) }}</dd>
+              <dt>Reason</dt>
+              <dd>{{ refund.reason || '—' }}</dd>
+            </dl>
+          } @else {
+            <p class="muted">No refund has been recorded.</p>
+          }
+        </section>
+
+        <section class="detail-section status-editor">
+          <div>
+            <h3>Update order status</h3>
+            @if (orderStatusOptions(order).length) {
+              <div class="status-editor__row">
+                <app-status-select
+                  label="Next order status"
+                  placeholder="Choose next order status"
+                  [currentLabel]="orderStatusLabel(order.status)"
+                  [currentTone]="orderStatusTone(order.status)"
+                  [options]="orderStatusMenuOptions(order)"
+                  [selected]="selectedStatus()"
+                  [disabled]="savingStatus()"
+                  (selectedChange)="onSelectedStatusChange($event)"
+                />
+                <button
+                  class="btn small"
+                  type="button"
+                  [disabled]="savingStatus() || !selectedStatus()"
+                  (click)="updateOrderStatus()"
+                >
+                  {{ savingStatus() ? 'Updating…' : 'Update status' }}
+                </button>
+              </div>
+            }
+            <p class="field-hint">{{ orderStatusHint(order) }}</p>
+          </div>
+
+          <div>
+            <h3>Update delivery status</h3>
+            @if (deliveryStatusOptions(order).length) {
+              <div class="status-editor__row">
+                <app-status-select
+                  label="Next delivery status"
+                  placeholder="Choose next delivery status"
+                  [currentLabel]="deliveryStatusLabel(order.deliveryStatus)"
+                  [currentTone]="deliveryStatusTone(order.deliveryStatus)"
+                  [options]="deliveryStatusMenuOptions(order)"
+                  [selected]="selectedDelivery()"
+                  [disabled]="savingDelivery()"
+                  (selectedChange)="onSelectedDeliveryChange($event)"
+                />
+                <button
+                  class="btn small"
+                  type="button"
+                  [disabled]="savingDelivery() || !selectedDelivery()"
+                  (click)="updateDeliveryStatus()"
+                >
+                  {{ savingDelivery() ? 'Updating…' : 'Update delivery' }}
+                </button>
+              </div>
+            }
+            <p class="field-hint">{{ deliveryStatusHint(order) }}</p>
+          </div>
+
+          @if (actionError()) {
+            <p class="error-text" role="alert">{{ actionError() }}</p>
+          }
+        </section>
+
+        <div class="modal__actions">
+          <button class="btn ghost" type="button" (click)="closeDetails()">Close</button>
+        </div>
+      }
+    </div>
+  </div>
+}

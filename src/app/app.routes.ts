@@ -25,6 +25,12 @@ export const routes: Routes = [
         title: 'Dashboard — QuantumCart Admin',
       },
       {
+        path: 'orders',
+        loadComponent: () =>
+          import('./features/orders/orders-page/orders-page').then((m) => m.OrdersPage),
+        title: 'Orders — QuantumCart Admin',
+      },
+      {
         path: 'products',
         loadComponent: () =>
           import('./features/products/products-list-page/products-list-page').then(
@@ -59,6 +65,12 @@ export const routes: Routes = [
         title: 'Categories — QuantumCart Admin',
       },
       {
+        path: 'users',
+        loadComponent: () =>
+          import('./features/users/users-page/users-page').then((m) => m.UsersPage),
+        title: 'Users — QuantumCart Admin',
+      },
+      {
         path: 'inventory',
         loadComponent: () =>
           import('./features/inventory/inventory-page/inventory-page').then((m) => m.InventoryPage),
@@ -69,6 +81,14 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/reports/reports-page/reports-page').then((m) => m.ReportsPage),
         title: 'Reports — QuantumCart Admin',
+      },
+      {
+        path: 'system-administration',
+        loadComponent: () =>
+          import(
+            './features/system-administration/system-admin-page/system-admin-page'
+          ).then((m) => m.SystemAdminPage),
+        title: 'System Administration — QuantumCart Admin',
       },
     ],
   },

@@ -1,0 +1,35 @@
+<div class="rte">
+  <div class="rte__toolbar" role="toolbar" aria-label="Formatting options">
+    <button type="button" class="rte__btn" (click)="exec('bold')" [disabled]="disabled()" title="Bold"><strong>B</strong></button>
+    <button type="button" class="rte__btn" (click)="exec('italic')" [disabled]="disabled()" title="Italic"><em>I</em></button>
+    <button type="button" class="rte__btn" (click)="exec('underline')" [disabled]="disabled()" title="Underline"><u>U</u></button>
+    <span class="rte__sep"></span>
+    <button type="button" class="rte__btn" (click)="exec('formatBlock','<h2>')" [disabled]="disabled()" title="Heading">H2</button>
+    <button type="button" class="rte__btn" (click)="exec('formatBlock','<h3>')" [disabled]="disabled()" title="Subheading">H3</button>
+    <button type="button" class="rte__btn" (click)="exec('formatBlock','<p>')" [disabled]="disabled()" title="Paragraph">P</button>
+    <span class="rte__sep"></span>
+    <button type="button" class="rte__btn" (click)="exec('insertUnorderedList')" [disabled]="disabled()" title="Bullet list">• List</button>
+    <button type="button" class="rte__btn" (click)="exec('insertOrderedList')" [disabled]="disabled()" title="Numbered list">1. List</button>
+    <span class="rte__sep"></span>
+    <button type="button" class="rte__btn" (click)="exec('justifyLeft')" [disabled]="disabled()" title="Align left">Left</button>
+    <button type="button" class="rte__btn" (click)="exec('justifyCenter')" [disabled]="disabled()" title="Align center">Center</button>
+    <button type="button" class="rte__btn" (click)="exec('justifyRight')" [disabled]="disabled()" title="Align right">Right</button>
+    <span class="rte__sep"></span>
+    <label class="rte__color" title="Text color">A<input type="color" (change)="setColor('foreColor', $event)" [disabled]="disabled()" /></label>
+    <label class="rte__color rte__color--bg" title="Background color">BG<input type="color" (change)="setColor('hiliteColor', $event)" [disabled]="disabled()" /></label>
+    <button type="button" class="rte__btn" (click)="createLink()" [disabled]="disabled()" title="Insert link">Link</button>
+    <span class="rte__sep"></span>
+    <button type="button" class="rte__btn" (click)="exec('undo')" [disabled]="disabled()" title="Undo">Undo</button>
+    <button type="button" class="rte__btn" (click)="exec('redo')" [disabled]="disabled()" title="Redo">Redo</button>
+  </div>
+  <div
+    #editor
+    class="rte__editor"
+    [attr.contenteditable]="!disabled()"
+    [attr.data-placeholder]="placeholder()"
+    (input)="onInput()"
+    (blur)="onBlur()"
+    role="textbox"
+    aria-multiline="true"
+  ></div>
+</div>

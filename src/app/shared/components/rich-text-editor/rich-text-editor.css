@@ -1,0 +1,16 @@
+.rte { border: 1px solid #dbe3ee; border-radius: 12px; background: #fff; overflow: hidden; display: flex; flex-direction: column; }
+.rte:focus-within { border-color: #4f8cff; box-shadow: 0 0 0 3px rgba(79,140,255,.15); }
+.rte__toolbar { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px; border-bottom: 1px solid #e6edf5; background: #f8fafc; flex: 0 0 auto; }
+.rte__btn, .rte__color { border: 1px solid #dbe3ee; background: #fff; color: #334155; border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 12px; cursor: pointer; line-height: 1; }
+.rte__btn:hover:not(:disabled), .rte__color:hover { background: #eef4ff; border-color: #bfd3ff; }
+.rte__btn:disabled, .rte__color input:disabled { opacity: .5; cursor: default; }
+.rte__sep { width: 1px; background: #dbe3ee; margin: 0 2px; }
+.rte__color { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.rte__color input { width: 20px; height: 20px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.rte__editor { min-height: 160px; max-height: 320px; overflow-y: auto; padding: 14px; outline: none; font-size: 14px; line-height: 1.65; color: #1f2937; overscroll-behavior: contain; }
+.rte__editor:empty::before { content: attr(data-placeholder); color: #94a3b8; pointer-events: none; }
+.rte__editor h2 { font-size: 1.35rem; margin: .5rem 0; }
+.rte__editor h3 { font-size: 1.15rem; margin: .5rem 0; }
+.rte__editor p { margin: .5rem 0; }
+.rte__editor ul, .rte__editor ol { padding-left: 1.4rem; margin: .5rem 0; }
+.rte__editor a { color: #2563eb; text-decoration: underline; }

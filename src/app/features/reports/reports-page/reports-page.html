@@ -1,295 +1,215 @@
 <section class="page-head">
   <div class="page-head__text">
-    <h1>Reports</h1>
+    <div class="page-head__eyebrow">
+      @if (selectedReport()) {
+        <button class="back-link" type="button" (click)="backToDashboard()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 5 8 12l7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          All reports
+        </button>
+      }
+    </div>
+    <h1>{{ selectedReport() ? (selectedReport() === 'products' ? 'Top Products' : selectedReport() === 'catalogue' ? 'Catalogue & Inventory' : (selectedReport() | titlecase)) + ' Report' : 'Reports' }}</h1>
     <p>
-      Detailed analytics for the selected period. Each table can be exported as CSV for offline
-      analysis.
+      @if (selectedReport()) {
+        Detailed analytics for {{ rangeLabel() }}. Export the current report as PDF or download table data as CSV.
+      } @else {
+        Select a report to view detailed metrics, charts and exportable tables for {{ rangeLabel() }}.
+      }
     </p>
   </div>
   <div class="page-head__actions">
-    <button class="btn" type="button" (click)="refresh()">Refresh</button>
+    @if (selectedReport()) {
+      <button class="btn ghost small" type="button" (click)="downloadPdf()" [disabled]="exportingPdf() || loading()">
+        {{ exportingPdf() ? 'Generating PDF…' : 'Download PDF' }}
+      </button>
+    }
+    <button class="btn small" type="button" (click)="refresh()" [disabled]="loading()">{{ loading() ? 'Refreshing…' : 'Refresh' }}</button>
   </div>
 </section>
 
 <div class="surface range-toolbar">
   <app-range-bar [value]="range()" (valueChange)="onRangeChange($event)" />
-  <div class="segmented" role="group" aria-label="Report granularity">
-    <button type="button" [class.active]="bucket() === 'day'" (click)="setBucket('day')">Day</button>
-    <button type="button" [class.active]="bucket() === 'month'" (click)="setBucket('month')">
-      Month
-    </button>
+  <div class="dashboard-toolbar__controls">
+    <span class="toolbar-label">Group by</span>
+    <div class="segmented" role="group" aria-label="Report granularity">
+      <button type="button" [class.active]="bucket() === 'day'" [attr.aria-pressed]="bucket() === 'day'" (click)="setBucket('day')">Day</button>
+      <button type="button" [class.active]="bucket() === 'month'" [attr.aria-pressed]="bucket() === 'month'" (click)="setBucket('month')">Month</button>
+    </div>
   </div>
 </div>
 
-<section class="surface report-panel">
-  <header class="report-section__head">
-    <div>
-      <h2>Order summary</h2>
-      <p>Order totals and revenue for the range.</p>
-    </div>
-    <button class="btn ghost small" type="button" (click)="exportOrderSummary()">Export CSV</button>
-  </header>
-  @if (loading()) {
-    <div class="panel-body"><app-skeleton height="12rem" /></div>
-  } @else {
-    <div class="table-wrap">
-      <table class="table table--kv">
-        <thead>
-          <tr>
-            <th>Metric</th>
-            <th>Value</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (row of orderSummaryRows(); track row.label) {
-            <tr>
-              <td>{{ row.label }}</td>
-              <td class="cell-strong">{{ row.value }}</td>
-            </tr>
+@if (!selectedReport()) {
+  <div class="report-grid">
+    @for (tile of tiles; track tile.id) {
+      <button type="button" class="surface report-tile" (click)="openReport(tile.id)">
+        <div class="report-tile__top">
+          <span class="report-tile__icon" [attr.data-icon]="tile.icon" aria-hidden="true">
+            @switch (tile.icon) {
+              @case ('orders') { <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg> }
+              @case ('payments') { <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="M3 9h18" stroke="currentColor" stroke-width="1.8"/></svg> }
+              @case ('customers') { <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="9" cy="8" r="3.2" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 19c.6-3 2.7-4.5 5.5-4.5s4.9 1.5 5.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg> }
+              @case ('products') { <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg> }
+              @case ('catalogue') { <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v14H4z" stroke="currentColor" stroke-width="1.8"/><path d="M8 9h8M8 13h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg> }
+            }
+          </span>
+          <span class="report-tile__arrow" aria-hidden="true">→</span>
+        </div>
+        <div class="report-tile__body">
+          <h2>{{ tile.title }}</h2>
+          <p>{{ tile.description }}</p>
+        </div>
+        <div class="report-tile__meta">
+          @if (loading()) {
+            <app-skeleton height="1.4rem" width="5rem" />
+          } @else {
+            <span class="report-tile__metric">{{ tile.metric() }}</span>
+            <span class="report-tile__hint">{{ tile.hint() }}</span>
           }
-        </tbody>
-      </table>
-    </div>
-  }
-</section>
+        </div>
+      </button>
+    }
+  </div>
+} @else {
+  <div #reportContent class="report-detail">
+    @if (selectedReport() === 'orders') {
+      <div class="report-kpis">
+        @for (row of orderSummaryRows().slice(0, 4); track row.label) {
+          <div class="surface stat-card"><span class="stat-card__label">{{ row.label }}</span><span class="stat-card__value">{{ row.value }}</span></div>
+        }
+      </div>
+      <div class="chart-layout chart-layout--main">
+        <section class="surface chart-card" data-pdf-chart="Gross sales trend">
+          <header class="chart-card__head"><div><h2>Gross sales trend</h2><p>Confirmed order value over time.</p></div></header>
+          <app-line-chart [labels]="orderLabels" [series]="orderSalesSeries" [formatValue]="moneyFormatter" [height]="220" ariaLabel="Gross sales trend" emptyMessage="No confirmed sales in this period." />
+        </section>
+        <section class="surface chart-card" data-pdf-chart="Order status distribution">
+          <header class="chart-card__head"><div><h2>Order status</h2><p>Distribution by status.</p></div></header>
+          <app-donut-chart [segments]="orderStatusSegments" [centerValue]="countFormatter(orderSummary()?.totalOrders ?? 0)" centerLabel="orders" [formatValue]="countFormatter" ariaLabel="Order status distribution" emptyMessage="No orders in this period." />
+        </section>
+      </div>
+      <section class="surface chart-card report-section" data-pdf-chart="Orders over time">
+        <header class="chart-card__head"><div><h2>Orders over time</h2><p>All orders versus confirmed orders.</p></div></header>
+        <app-line-chart [labels]="orderLabels" [series]="orderCountSeries" [height]="220" [formatValue]="countFormatter" ariaLabel="Orders over time" emptyMessage="No orders in this period." />
+      </section>
+      <section class="surface report-panel">
+        <header class="report-section__head"><div><h2>Order summary</h2><p>Key order metrics for the range.</p></div><button class="btn ghost small" type="button" (click)="exportOrderSummary()">Export CSV</button></header>
+        @if (loading()) { <div class="panel-body"><app-skeleton height="10rem" /></div> } @else {
+          <div class="table-wrap"><table class="table table--kv"><thead><tr><th>Metric</th><th>Value</th></tr></thead><tbody>@for (row of orderSummaryRows(); track row.label) { <tr><td>{{ row.label }}</td><td class="cell-strong">{{ row.value }}</td></tr> }</tbody></table></div>
+        }
+      </section>
+      <section class="surface report-panel">
+        <header class="report-section__head"><div><h2>Orders over time</h2><p>Grouped by {{ bucket() }}.</p></div><button class="btn ghost small" type="button" (click)="exportOrderTimeseries()">Export CSV</button></header>
+        @if (loading()) { <div class="panel-body"><app-skeleton height="10rem" /></div> } @else if (!orderTimeseries()?.points?.length) {
+          <app-empty-state title="No orders in this period" subtitle="Confirmed and pending orders will appear here once they exist." />
+        } @else {
+          <div class="table-wrap"><table class="table"><thead><tr><th>Period</th><th>Orders</th><th>Confirmed</th><th>Gross sales</th></tr></thead><tbody>@for (point of orderTimeseries()!.points; track point.period) { <tr><td class="cell-strong">{{ periodLabel(point.period) }}</td><td>{{ point.orders }}</td><td>{{ point.confirmedOrders }}</td><td>{{ money(point.grossSales) }}</td></tr> }</tbody></table></div>
+        }
+      </section>
+    }
 
-<section class="surface report-panel">
-  <header class="report-section__head">
-    <div>
-      <h2>Orders over time</h2>
-      <p>Grouped by {{ bucket() }}.</p>
-    </div>
-    <button class="btn ghost small" type="button" (click)="exportOrderTimeseries()">
-      Export CSV
-    </button>
-  </header>
-  @if (loading()) {
-    <div class="panel-body"><app-skeleton height="12rem" /></div>
-  } @else if (!orderTimeseries() || orderTimeseries()!.points.length === 0) {
-    <app-empty-state
-      title="No orders in this period"
-      subtitle="Confirmed and pending orders will appear here once they exist."
-    />
-  } @else {
-    <div class="table-wrap">
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Period</th>
-            <th>Orders</th>
-            <th>Confirmed</th>
-            <th>Gross sales</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (point of orderTimeseries()!.points; track point.period) {
-            <tr>
-              <td class="cell-strong">{{ periodLabel(point.period) }}</td>
-              <td>{{ point.orders }}</td>
-              <td>{{ point.confirmedOrders }}</td>
-              <td>{{ money(point.grossSales) }}</td>
-            </tr>
+    @if (selectedReport() === 'payments') {
+      <div class="report-kpis">
+        @for (row of paymentSummaryRows().slice(0, 4); track row.label) {
+          <div class="surface stat-card"><span class="stat-card__label">{{ row.label }}</span><span class="stat-card__value">{{ row.value }}</span></div>
+        }
+      </div>
+      <div class="chart-layout chart-layout--main">
+        <section class="surface chart-card" data-pdf-chart="Payment outcomes">
+          <header class="chart-card__head"><div><h2>Payment outcomes</h2><p>Successful versus failed attempts.</p></div></header>
+          <app-line-chart [labels]="paymentLabels" [series]="paymentSeries" [height]="220" [formatValue]="countFormatter" ariaLabel="Payment outcomes over time" emptyMessage="No payment activity in this period." />
+        </section>
+        <section class="surface chart-card" data-pdf-chart="Payment status distribution">
+          <header class="chart-card__head"><div><h2>Payment status</h2><p>Gateway outcome distribution.</p></div></header>
+          <app-donut-chart [segments]="paymentStatusSegments" [centerValue]="countFormatter(paymentSummary()?.totalPayments ?? 0)" centerLabel="payments" [formatValue]="countFormatter" ariaLabel="Payment status distribution" emptyMessage="No payments in this period." />
+        </section>
+      </div>
+      <section class="surface chart-card report-section" data-pdf-chart="Successful payment amount">
+        <header class="chart-card__head"><div><h2>Successful payment amount</h2><p>Successful gateway value over time.</p></div></header>
+        <app-line-chart [labels]="paymentLabels" [series]="paymentAmountSeries" [height]="220" [formatValue]="moneyFormatter" ariaLabel="Successful payment amount over time" emptyMessage="No payment activity in this period." />
+      </section>
+      <section class="surface report-panel">
+        <header class="report-section__head"><div><h2>Payment summary</h2><p>Gateway outcomes for the range.</p></div><button class="btn ghost small" type="button" (click)="exportPaymentSummary()">Export CSV</button></header>
+        @if (loading()) { <div class="panel-body"><app-skeleton height="10rem" /></div> } @else {
+          <div class="table-wrap"><table class="table table--kv"><thead><tr><th>Metric</th><th>Value</th></tr></thead><tbody>@for (row of paymentSummaryRows(); track row.label) { <tr><td>{{ row.label }}</td><td class="cell-strong">{{ row.value }}</td></tr> }</tbody></table></div>
+        }
+      </section>
+      <section class="surface report-panel">
+        <header class="report-section__head"><div><h2>Payments over time</h2><p>Grouped by {{ bucket() }}.</p></div><button class="btn ghost small" type="button" (click)="exportPaymentTimeseries()">Export CSV</button></header>
+        @if (loading()) { <div class="panel-body"><app-skeleton height="10rem" /></div> } @else if (!paymentTimeseries()?.points?.length) {
+          <app-empty-state title="No payments in this period" subtitle="Gateway payment attempts will appear here once they exist." />
+        } @else {
+          <div class="table-wrap"><table class="table"><thead><tr><th>Period</th><th>Successful</th><th>Failed</th><th>Successful amount</th></tr></thead><tbody>@for (point of paymentTimeseries()!.points; track point.period) { <tr><td class="cell-strong">{{ periodLabel(point.period) }}</td><td>{{ point.success }}</td><td>{{ point.failed }}</td><td>{{ money(point.amount) }}</td></tr> }</tbody></table></div>
+        }
+      </section>
+    }
+
+    @if (selectedReport() === 'customers') {
+      <div class="report-kpis">
+        @for (row of customerSummaryRows(); track row.label) {
+          <div class="surface stat-card"><span class="stat-card__label">{{ row.label }}</span><span class="stat-card__value">{{ row.value }}</span></div>
+        }
+      </div>
+      <div class="chart-layout chart-layout--main">
+        <section class="surface chart-card" data-pdf-chart="Customer status distribution">
+          <header class="chart-card__head"><div><h2>Customer status</h2><p>Active, blocked and deleted customers.</p></div></header>
+          <app-donut-chart [segments]="customerSegments" [centerValue]="countFormatter(customerSummary()?.totalCustomers ?? 0)" centerLabel="customers" [formatValue]="countFormatter" ariaLabel="Customer status distribution" emptyMessage="No customer data available." />
+        </section>
+        <section class="surface chart-card">
+          <header class="chart-card__head"><div><h2>Customer summary</h2><p>Key customer metrics.</p></div><button class="btn ghost small" type="button" (click)="exportCustomerSummary()">Export CSV</button></header>
+          @if (loading()) { <div class="panel-body"><app-skeleton height="8rem" /></div> } @else {
+            <div class="table-wrap"><table class="table table--kv"><thead><tr><th>Metric</th><th>Value</th></tr></thead><tbody>@for (row of customerSummaryRows(); track row.label) { <tr><td>{{ row.label }}</td><td class="cell-strong">{{ row.value }}</td></tr> }</tbody></table></div>
           }
-        </tbody>
-      </table>
-    </div>
-  }
-</section>
+        </section>
+      </div>
+    }
 
-<section class="surface report-panel">
-  <header class="report-section__head">
-    <div>
-      <h2>Top products</h2>
-      <p>Best sellers by revenue.</p>
-    </div>
-    <button class="btn ghost small" type="button" (click)="exportTopProducts()">Export CSV</button>
-  </header>
-  @if (loading()) {
-    <div class="panel-body"><app-skeleton height="12rem" /></div>
-  } @else if (!topProducts() || topProducts()!.products.length === 0) {
-    <app-empty-state
-      title="No product sales yet"
-      subtitle="Confirmed order line items will appear here."
-    />
-  } @else {
-    <div class="table-wrap">
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Product</th>
-            <th>SKU</th>
-            <th>Units sold</th>
-            <th>Revenue</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (product of topProducts()!.products; track product.productId) {
-            <tr>
-              <td class="cell-strong">{{ product.productName }}</td>
-              <td class="cell-mono">{{ product.sku }}</td>
-              <td>{{ product.unitsSold }}</td>
-              <td>{{ money(product.revenue) }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  }
-</section>
+    @if (selectedReport() === 'products') {
+      <div class="report-kpis">
+        <div class="surface stat-card"><span class="stat-card__label">Products listed</span><span class="stat-card__value">{{ countFormatter(topProducts()?.products?.length ?? 0) }}</span></div>
+        <div class="surface stat-card"><span class="stat-card__label">Range</span><span class="stat-card__value stat-card__value--sm">{{ rangeLabel() }}</span></div>
+      </div>
+      <div class="chart-layout chart-layout--main">
+        <section class="surface chart-card" data-pdf-chart="Top products by revenue">
+          <header class="chart-card__head"><div><h2>Revenue by product</h2><p>Top sellers by revenue.</p></div></header>
+          <app-bar-chart [items]="topProductBars" [height]="240" [formatValue]="compactMoney" ariaLabel="Top products by revenue" emptyMessage="No product sales in this period." />
+        </section>
+        <section class="surface chart-card" data-pdf-chart="Top products by units">
+          <header class="chart-card__head"><div><h2>Units by product</h2><p>Top sellers by units sold.</p></div></header>
+          <app-bar-chart [items]="topProductUnitsBars" [height]="240" [formatValue]="countFormatter" ariaLabel="Top products by units sold" emptyMessage="No product sales in this period." />
+        </section>
+      </div>
+      <section class="surface report-panel">
+        <header class="report-section__head"><div><h2>Top products</h2><p>Best sellers in the selected range.</p></div><button class="btn ghost small" type="button" (click)="exportTopProducts()">Export CSV</button></header>
+        @if (loading()) { <div class="panel-body"><app-skeleton height="10rem" /></div> } @else if (!topProducts()?.products?.length) {
+          <app-empty-state title="No product sales yet" subtitle="Confirmed order line items will appear here." />
+        } @else {
+          <div class="table-wrap"><table class="table"><thead><tr><th>Product</th><th>SKU</th><th class="col-num">Units sold</th><th class="col-num">Revenue</th></tr></thead><tbody>@for (product of topProducts()!.products; track product.productId) { <tr><td class="cell-strong">{{ product.productName }}</td><td class="cell-mono">{{ product.sku }}</td><td class="col-num">{{ product.unitsSold }}</td><td class="col-num">{{ money(product.revenue) }}</td></tr> }</tbody></table></div>
+        }
+      </section>
+    }
 
-<section class="surface report-panel">
-  <header class="report-section__head">
-    <div>
-      <h2>Payment summary</h2>
-      <p>Gateway payment outcomes for the range.</p>
-    </div>
-    <button class="btn ghost small" type="button" (click)="exportPaymentSummary()">
-      Export CSV
-    </button>
-  </header>
-  @if (loading()) {
-    <div class="panel-body"><app-skeleton height="12rem" /></div>
-  } @else {
-    <div class="table-wrap">
-      <table class="table table--kv">
-        <thead>
-          <tr>
-            <th>Metric</th>
-            <th>Value</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (row of paymentSummaryRows(); track row.label) {
-            <tr>
-              <td>{{ row.label }}</td>
-              <td class="cell-strong">{{ row.value }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  }
-</section>
-
-<section class="surface report-panel">
-  <header class="report-section__head">
-    <div>
-      <h2>Payments over time</h2>
-      <p>Grouped by {{ bucket() }}.</p>
-    </div>
-    <button class="btn ghost small" type="button" (click)="exportPaymentTimeseries()">
-      Export CSV
-    </button>
-  </header>
-  @if (loading()) {
-    <div class="panel-body"><app-skeleton height="12rem" /></div>
-  } @else if (!paymentTimeseries() || paymentTimeseries()!.points.length === 0) {
-    <app-empty-state
-      title="No payments in this period"
-      subtitle="Gateway payment attempts will appear here once they exist."
-    />
-  } @else {
-    <div class="table-wrap">
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Period</th>
-            <th>Successful</th>
-            <th>Failed</th>
-            <th>Successful amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (point of paymentTimeseries()!.points; track point.period) {
-            <tr>
-              <td class="cell-strong">{{ periodLabel(point.period) }}</td>
-              <td>{{ point.success }}</td>
-              <td>{{ point.failed }}</td>
-              <td>{{ money(point.amount) }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  }
-</section>
-
-<section class="surface report-panel">
-  <header class="report-section__head">
-    <div>
-      <h2>Customer summary</h2>
-      <p>Customer base and new registrations in the range.</p>
-    </div>
-    <button class="btn ghost small" type="button" (click)="exportCustomerSummary()">
-      Export CSV
-    </button>
-  </header>
-  @if (loading()) {
-    <div class="panel-body"><app-skeleton height="10rem" /></div>
-  } @else {
-    <div class="table-wrap">
-      <table class="table table--kv">
-        <thead>
-          <tr>
-            <th>Metric</th>
-            <th>Value</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (row of customerSummaryRows(); track row.label) {
-            <tr>
-              <td>{{ row.label }}</td>
-              <td class="cell-strong">{{ row.value }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  }
-</section>
-
-<section class="surface report-panel">
-  <header class="report-section__head">
-    <div>
-      <h2>Catalogue summary</h2>
-      <p>Product and category counts (all-time).</p>
-    </div>
-    <button class="btn ghost small" type="button" (click)="exportProductSummary()">
-      Export CSV
-    </button>
-  </header>
-  @if (loading()) {
-    <div class="panel-body"><app-skeleton height="12rem" /></div>
-  } @else {
-    <div class="table-wrap">
-      <table class="table table--kv">
-        <thead>
-          <tr>
-            <th>Metric</th>
-            <th>Value</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (row of productSummaryRows(); track row.label) {
-            <tr>
-              <td>{{ row.label }}</td>
-              <td class="cell-strong">{{ row.value }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  }
-</section>
-
-<div class="data-unavailable" role="note">
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6" />
-    <path d="M12 8v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-    <circle cx="12" cy="16.4" r="1" fill="currentColor" />
-  </svg>
-  <span>
-    Category-level sales and refund totals are not available yet. Stock metrics are derived from
-    product records because the inventory service is currently offline.
-  </span>
-</div>
+    @if (selectedReport() === 'catalogue') {
+      <div class="report-kpis">
+        @for (row of productSummaryRows().slice(0, 4); track row.label) {
+          <div class="surface stat-card"><span class="stat-card__label">{{ row.label }}</span><span class="stat-card__value">{{ row.value }}</span></div>
+        }
+      </div>
+      <div class="chart-layout chart-layout--main">
+        <section class="surface chart-card" data-pdf-chart="Catalogue status">
+          <header class="chart-card__head"><div><h2>Catalogue status</h2><p>Product lifecycle/status distribution.</p></div></header>
+          <app-donut-chart [segments]="catalogueSegments" [centerValue]="countFormatter(productSummary()?.totalProducts ?? 0)" centerLabel="products" [formatValue]="countFormatter" ariaLabel="Catalogue status distribution" emptyMessage="No catalogue data available." />
+        </section>
+        <section class="surface chart-card" data-pdf-chart="Inventory stock health">
+          <header class="chart-card__head"><div><h2>Inventory health</h2><p>Active product stock levels.</p></div></header>
+          <app-donut-chart [segments]="stockSegments" [centerValue]="countFormatter(productSummary()?.activeProducts ?? 0)" centerLabel="active" [formatValue]="countFormatter" ariaLabel="Inventory stock health" emptyMessage="No active product stock data." />
+        </section>
+      </div>
+      <section class="surface report-panel">
+        <header class="report-section__head"><div><h2>Catalogue & inventory summary</h2><p>All-time catalogue and stock metrics.</p></div><button class="btn ghost small" type="button" (click)="exportProductSummary()">Export CSV</button></header>
+        @if (loading()) { <div class="panel-body"><app-skeleton height="10rem" /></div> } @else {
+          <div class="table-wrap"><table class="table table--kv"><thead><tr><th>Metric</th><th>Value</th></tr></thead><tbody>@for (row of productSummaryRows(); track row.label) { <tr><td>{{ row.label }}</td><td class="cell-strong">{{ row.value }}</td></tr> }</tbody></table></div>
+        }
+      </section>
+    }
+  </div>
+}

@@ -26,7 +26,9 @@ export const toCsv = <T>(rows: T[], columns: CsvColumn<T>[]): string => {
 };
 
 export const downloadCsv = (filename: string, csv: string): void => {
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  // Prepend a UTF-8 BOM so Excel and LibreOffice detect the encoding and render
+  // non-ASCII values (for example the rupee symbol) correctly.
+  const blob = new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
 
   const link = document.createElement('a');

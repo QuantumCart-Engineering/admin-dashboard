@@ -1,7 +1,13 @@
+:host {
+  display: block;
+  min-height: 100vh;
+}
+
 .login-page {
-  min-height: 100dvh;
-  display: grid;
-  place-items: center;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: var(--qc-space-8) var(--qc-space-4);
   background:
     radial-gradient(900px 420px at 15% 0%, var(--qc-accent-blue), transparent 65%),
@@ -54,15 +60,27 @@
   padding: var(--qc-space-8);
   display: flex;
   flex-direction: column;
-  gap: var(--qc-space-4);
+  gap: var(--qc-space-5);
+}
+
+.login-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--qc-space-2);
+}
+
+.login-eyebrow {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  color: var(--qc-primary);
+  text-align: center;
 }
 
 .login-card h1 {
   font-size: clamp(1.6rem, 4vw, 2.1rem);
-}
-
-.login-subtitle {
-  color: var(--qc-text-muted);
 }
 
 .password-wrap {
@@ -93,7 +111,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--qc-space-5);
-  margin-top: var(--qc-space-2);
+  margin-top: 0;
 }
 
 .auth-form .submit {

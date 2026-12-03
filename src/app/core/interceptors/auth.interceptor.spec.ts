@@ -60,7 +60,7 @@ describe('authInterceptor', () => {
     });
   });
 
-  it('does not redirect again when the login screen is already active', () => {
+  it('does not notify or redirect again when the login screen is already active', () => {
     localStorage.setItem(ACCESS_KEY, 'expired-token');
     localStorage.setItem(USER_KEY, JSON.stringify({ id: 'admin', role: 'ADMIN' }));
     router.url = '/login';
@@ -70,7 +70,7 @@ describe('authInterceptor', () => {
       .expectOne('http://test/api/v1/orders/reports/summary')
       .flush({ success: false }, { status: 401, statusText: 'Unauthorized' });
 
-    expect(notify.showError).toHaveBeenCalled();
+    expect(notify.showError).not.toHaveBeenCalled();
     expect(router.navigate).not.toHaveBeenCalled();
     expect(localStorage.getItem(ACCESS_KEY)).toBeNull();
   });

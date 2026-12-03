@@ -57,12 +57,19 @@
       @for (image of images(); track image.id) {
         <figure class="gallery-item">
           <span class="badge badge-primary gallery-item__badge">#{{ image.position + 1 }}</span>
-          <img
-            class="gallery-item__img"
-            [src]="resolveUrl(image.url)"
-            [alt]="image.altText || 'Product image'"
-            loading="lazy"
-          />
+          @if (failedImages().has(image.id)) {
+            <div class="gallery-item__img gallery-item__img--missing">
+              <span>Preview unavailable</span>
+            </div>
+          } @else {
+            <img
+              class="gallery-item__img"
+              [src]="resolveUrl(image.url)"
+              [alt]="image.altText || 'Product image'"
+              loading="lazy"
+              (error)="markImageFailed(image.id)"
+            />
+          }
           <figcaption class="gallery-item__body">
             <span class="gallery-item__caption">{{ image.altText || 'No caption' }}</span>
             <span class="gallery-item__caption">{{ image.mimeType }}</span>

@@ -12,7 +12,12 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ProductApi } from '../../../core/api/product-api';
 import { CategoryApi } from '../../../core/api/category-api';
-import type { Category, ProductWithDetails } from '../../../core/models/catalog';
+import type {
+  Category,
+  CreateProductPayload,
+  ProductWithDetails,
+  UpdateProductPayload,
+} from '../../../core/models/catalog';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ConfirmDialogService } from '../../../shared/components/confirm-dialog/confirm-dialog.service';
 import { ImageGallery } from '../../../shared/components/image-gallery/image-gallery';
@@ -20,7 +25,9 @@ import { ErrorState } from '../../../shared/components/error-state/error-state';
 import { Skeleton } from '../../../shared/components/skeleton/skeleton';
 import { ImageCacheService } from '../../../core/services/image-cache.service';
 import { formatCurrency } from '../../../core/utils/money';
+import { sanitizeRichText } from '../../../core/utils/rich-text';
 import { productStatusLabel, productStatusTone, toneClass } from '../../../core/utils/status';
+import { RichTextEditor } from '../../../shared/components/rich-text-editor/rich-text-editor';
 
 const atLeastOneCategory: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
   const value = control.value as string[];
@@ -30,7 +37,7 @@ const atLeastOneCategory: ValidatorFn = (control: AbstractControl): ValidationEr
 @Component({
   selector: 'app-product-form-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, ImageGallery, ErrorState, Skeleton],
+  imports: [ReactiveFormsModule, RouterLink, ImageGallery, ErrorState, Skeleton, RichTextEditor],
   templateUrl: './product-form-page.html',
   styleUrl: './product-form-page.css',
 })
@@ -50,7 +57,6 @@ export class ProductFormPage implements OnInit {
   readonly saving = signal(false);
   readonly product = signal<ProductWithDetails | null>(null);
   readonly categories = signal<Category[]>([]);
-
   readonly formatCurrency = formatCurrency;
   readonly productStatusLabel = productStatusLabel;
   readonly productStatusTone = productStatusTone;
@@ -70,9 +76,6 @@ export class ProductFormPage implements OnInit {
     description: new FormControl('', { nonNullable: true }),
     price: new FormControl<number | null>(null, {
       validators: [Validators.required, Validators.min(0.01)],
-    }),
-    stockQuantity: new FormControl<number | null>(null, {
-      validators: [Validators.required, Validators.min(0), Validators.pattern(/^\d+$/)],
     }),
     categoryIds: new FormControl<string[]>([], {
       nonNullable: true,
@@ -122,7 +125,6 @@ export class ProductFormPage implements OnInit {
       sku: product.sku,
       description: product.description ?? '',
       price: product.price,
-      stockQuantity: product.stock_quantity,
       categoryIds: product.categoryIds ?? [],
     });
     this.form.markAsPristine();
@@ -146,7 +148,7 @@ export class ProductFormPage implements OnInit {
     return control.invalid && (control.touched || control.dirty);
   }
 
-  fieldError(controlName: 'name' | 'sku' | 'price' | 'stockQuantity'): string {
+  fieldError(controlName: 'name' | 'sku' | 'price'): string {
     const control = this.form.controls[controlName];
     if (control.errors?.['required']) {
       return 'This field is required.';
@@ -158,10 +160,7 @@ export class ProductFormPage implements OnInit {
       return `Must be at most ${control.errors['maxlength'].requiredLength} characters.`;
     }
     if (control.errors?.['min']) {
-      return controlName === 'price' ? 'Price must be greater than 0.' : 'Must be 0 or more.';
-    }
-    if (control.errors?.['pattern']) {
-      return 'Must be a whole number.';
+      return 'Price must be greater than 0.';
     }
     return 'Invalid value.';
   }
@@ -171,17 +170,28 @@ export class ProductFormPage implements OnInit {
     return control.invalid && (control.touched || control.dirty);
   }
 
-  private buildPayload() {
+  private buildPayload(): CreateProductPayload {
     const value = this.form.getRawValue();
-    const description = value.description.trim();
+    const description = this.normalizeDescription(value.description);
     return {
       name: value.name.trim(),
       sku: value.sku.trim(),
       description: description.length ? description : undefined,
       price: Number(value.price),
-      stockQuantity: Number(value.stockQuantity),
       categoryIds: value.categoryIds,
     };
+  }
+
+  private normalizeDescription(value: string): string {
+    const trimmed = sanitizeRichText(value);
+    if (!trimmed) return '';
+    // Treat empty rich-text markup as empty for backward-compatible payloads.
+    const text = trimmed
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return text ? trimmed : '';
   }
 
   async submit() {
@@ -195,10 +205,20 @@ export class ProductFormPage implements OnInit {
 
     try {
       if (this.isEdit() && this.productId()) {
-        const updated = await firstValueFrom(this.productApi.update(this.productId()!, payload));
+        const updated = await firstValueFrom(
+          this.productApi.update(this.productId()!, payload as UpdateProductPayload),
+        );
         this.notify.showSuccess('Product updated');
         this.form.markAsPristine();
-        this.product.update((p) => (p ? { ...p, ...updated, categoryIds: payload.categoryIds } : p));
+        this.product.update((p) =>
+          p
+            ? {
+                ...p,
+                ...updated,
+                categoryIds: payload.categoryIds,
+              }
+            : p,
+        );
       } else {
         const created = await firstValueFrom(this.productApi.create(payload));
         this.notify.showSuccess('Product created');

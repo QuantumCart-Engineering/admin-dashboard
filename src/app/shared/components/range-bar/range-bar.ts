@@ -1,5 +1,10 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { DateRangeValue, RangePreset, isValidIsoDate, presetRange } from '../../../core/utils/report-range';
+import {
+  DateRangeValue,
+  RangePreset,
+  isValidIsoDate,
+  presetRange,
+} from '../../../core/utils/report-range';
 
 const PRESETS: { id: RangePreset; label: string }[] = [
   { id: '7d', label: '7D' },
@@ -18,6 +23,7 @@ const PRESETS: { id: RangePreset; label: string }[] = [
           <button
             type="button"
             [class.active]="activePreset === preset.id"
+            [attr.aria-pressed]="activePreset === preset.id"
             (click)="applyPreset(preset.id)"
           >
             {{ preset.label }}
@@ -36,13 +42,7 @@ const PRESETS: { id: RangePreset; label: string }[] = [
         />
         <span class="range-bar__sep" aria-hidden="true">→</span>
         <label class="sr-only" for="range-to">To date</label>
-        <input
-          id="range-to"
-          class="input"
-          type="date"
-          [value]="draftTo"
-          (input)="onTo($event)"
-        />
+        <input id="range-to" class="input" type="date" [value]="draftTo" (input)="onTo($event)" />
       </div>
 
       <button class="btn ghost small" type="button" (click)="applyCustom()">Apply</button>
@@ -53,7 +53,11 @@ export class RangeBar {
   @Input() set value(next: DateRangeValue) {
     this.draftFrom = next.from;
     this.draftTo = next.to;
-    this.activePreset = null;
+    this.activePreset =
+      PRESETS.find(({ id }) => {
+        const preset = presetRange(id);
+        return preset.from === next.from && preset.to === next.to;
+      })?.id ?? 'custom';
   }
 
   @Output() valueChange = new EventEmitter<DateRangeValue>();

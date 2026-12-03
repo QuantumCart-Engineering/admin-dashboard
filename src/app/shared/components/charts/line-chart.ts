@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, OnChanges, SimpleChanges, signal } from '@angular/core';
 import { CHART_COLORS } from '../../../core/utils/chart-palette';
 
 export interface LineSeries {
@@ -25,12 +25,39 @@ interface Dot {
   cy: number;
 }
 
+interface HitArea {
+  index: number;
+  x: number;
+  width: number;
+}
+
+interface HoverDot extends Dot {
+  seriesName: string;
+  color: string;
+}
+
+interface TooltipLine {
+  name: string;
+  color: string;
+  value: string;
+}
+
+interface TooltipView {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  label: string;
+  lines: TooltipLine[];
+}
+
 const VIEW_WIDTH = 680;
 const PAD_LEFT = 58;
 const PAD_RIGHT = 20;
 const PAD_TOP = 18;
 const PAD_BOTTOM = 34;
 const MAX_X_LABELS = 6;
+const TOOLTIP_WIDTH = 176;
 
 const niceCeil = (value: number): number => {
   if (value <= 0) {
@@ -44,8 +71,8 @@ const niceCeil = (value: number): number => {
 };
 
 /**
- * Dependency-free multi-series line chart rendered with inline SVG. Handles an
- * empty dataset by showing a muted placeholder rather than a broken axis.
+ * Dependency-free multi-series line chart rendered with inline SVG. Hovering or
+ * using the arrow keys on the chart exposes the exact values for each period.
  */
 @Component({
   selector: 'app-line-chart',
@@ -56,11 +83,16 @@ const niceCeil = (value: number): number => {
         <p class="chart__empty">{{ emptyMessage }}</p>
       } @else {
         <svg
-          class="chart__svg"
+          class="chart__svg chart__svg--interactive"
           [attr.viewBox]="viewBox"
           role="img"
           [attr.aria-label]="ariaLabel"
           preserveAspectRatio="xMidYMid meet"
+          tabindex="0"
+          (keydown)="onKeydown($event)"
+          (focus)="onFocus()"
+          (blur)="clearHover()"
+          (pointerleave)="clearHover()"
         >
           @for (tick of gridTicks(); track tick.value) {
             <line
@@ -91,6 +123,16 @@ const niceCeil = (value: number): number => {
             </text>
           }
 
+          @if (hoverIndex() !== null) {
+            <line
+              class="chart__hover-line"
+              [attr.x1]="hoverGuideX()"
+              [attr.x2]="hoverGuideX()"
+              [attr.y1]="plotTop"
+              [attr.y2]="plotBottom"
+            />
+          }
+
           @for (series of series; track series.name) {
             <polyline
               class="chart__line"
@@ -104,6 +146,61 @@ const niceCeil = (value: number): number => {
               }
             }
           }
+
+          @if (hoverIndex() !== null) {
+            @for (dot of hoverDots(); track dot.seriesName) {
+              <circle
+                class="chart__hover-dot"
+                [attr.cx]="dot.cx"
+                [attr.cy]="dot.cy"
+                r="4.8"
+                [attr.fill]="dot.color"
+              />
+            }
+          }
+
+          @for (hit of hitAreas(); track hit.index) {
+            <rect
+              class="chart__hit"
+              [attr.x]="hit.x"
+              [attr.y]="plotTop"
+              [attr.width]="hit.width"
+              [attr.height]="plotHeight"
+              [attr.aria-label]="labels[hit.index]"
+              (pointerenter)="hoverIndex.set(hit.index)"
+              (pointerdown)="hoverIndex.set(hit.index)"
+            />
+          }
+
+          @if (tooltipView(); as tooltip) {
+            <g
+              class="chart__tooltip"
+              [attr.transform]="'translate(' + tooltip.x + ',' + tooltip.y + ')'"
+              aria-hidden="true"
+            >
+              <rect
+                class="chart__tooltip-bg"
+                rx="8"
+                [attr.width]="tooltip.width"
+                [attr.height]="tooltip.height"
+              />
+              <text class="chart__tooltip-title" x="12" y="19">{{ tooltip.label }}</text>
+              @for (line of tooltip.lines; track line.name; let i = $index) {
+                <circle cx="15" [attr.cy]="36 + i * 18" r="3.5" [attr.fill]="line.color" />
+                <text class="chart__tooltip-label" x="25" [attr.y]="40 + i * 18">
+                  {{ line.name }}
+                </text>
+                <text
+                  class="chart__tooltip-value"
+                  [attr.x]="tooltip.width - 12"
+                  [attr.y]="40 + i * 18"
+                  text-anchor="end"
+                >
+                  {{ line.value }}
+                </text>
+              }
+            </g>
+          }
         </svg>
       }
 
@@ -116,11 +213,12 @@ const niceCeil = (value: number): number => {
             </span>
           }
         </figcaption>
+        <p class="chart__hint">Hover a point or use the arrow keys to inspect values.</p>
       }
     </figure>
   `,
 })
-export class LineChart {
+export class LineChart implements OnChanges {
   @Input() labels: string[] = [];
   @Input() series: LineSeries[] = [];
   @Input() height = 260;
@@ -131,6 +229,7 @@ export class LineChart {
     new Intl.NumberFormat('en-IN').format(value);
 
   readonly gridColor = CHART_COLORS.grid;
+  readonly hoverIndex = signal<number | null>(null);
 
   get viewBox(): string {
     return `0 0 ${VIEW_WIDTH} ${this.height}`;
@@ -144,11 +243,11 @@ export class LineChart {
     return VIEW_WIDTH - PAD_RIGHT;
   }
 
-  private get plotTop(): number {
+  get plotTop(): number {
     return PAD_TOP;
   }
 
-  private get plotBottom(): number {
+  get plotBottom(): number {
     return this.height - PAD_BOTTOM;
   }
 
@@ -158,6 +257,12 @@ export class LineChart {
 
   private get plotHeight(): number {
     return this.plotBottom - this.plotTop;
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['labels']) {
+      this.hoverIndex.set(null);
+    }
   }
 
   hasData(): boolean {
@@ -247,5 +352,122 @@ export class LineChart {
       cx: this.xFor(index),
       cy: this.yFor(value),
     }));
+  }
+
+  hitAreas(): HitArea[] {
+    const count = this.labels.length;
+    if (count === 0) {
+      return [];
+    }
+    if (count === 1) {
+      return [{ index: 0, x: this.plotLeft, width: this.plotWidth }];
+    }
+
+    return this.labels.map((_, index) => {
+      const center = this.xFor(index);
+      const left = index === 0 ? this.plotLeft : (this.xFor(index - 1) + center) / 2;
+      const right = index === count - 1 ? this.plotRight : (center + this.xFor(index + 1)) / 2;
+      return { index, x: left, width: right - left };
+    });
+  }
+
+  hoverGuideX(): number {
+    const index = this.hoverIndex();
+    return index == null ? this.plotLeft : this.xFor(index);
+  }
+
+  hoverDots(): HoverDot[] {
+    const index = this.hoverIndex();
+    if (index == null) {
+      return [];
+    }
+    return this.series.flatMap((series) => {
+      const value = series.values[index];
+      if (value === undefined || !Number.isFinite(value)) {
+        return [];
+      }
+      return [
+        {
+          index,
+          cx: this.xFor(index),
+          cy: this.yFor(value),
+          seriesName: series.name,
+          color: series.color,
+        },
+      ];
+    });
+  }
+
+  tooltipView(): TooltipView | null {
+    const index = this.hoverIndex();
+    if (index == null || !this.labels[index]) {
+      return null;
+    }
+
+    const lines = this.series
+      .filter((series) => series.values[index] !== undefined)
+      .map((series) => ({
+        name: series.name,
+        color: series.color,
+        value: this.formatValue(series.values[index] ?? 0),
+      }));
+    if (lines.length === 0) {
+      return null;
+    }
+
+    const width = TOOLTIP_WIDTH;
+    const height = 30 + lines.length * 18;
+    const anchor = this.xFor(index);
+    const x = Math.min(Math.max(anchor - width / 2, this.plotLeft), this.plotRight - width);
+    return {
+      x,
+      y: this.plotTop + 4,
+      width,
+      height,
+      label: this.labels[index],
+      lines,
+    };
+  }
+
+  onFocus(): void {
+    if (this.hoverIndex() == null && this.labels.length > 0) {
+      this.hoverIndex.set(0);
+    }
+  }
+
+  onKeydown(event: KeyboardEvent): void {
+    if (!this.labels.length) {
+      return;
+    }
+    const last = this.labels.length - 1;
+    const current = this.hoverIndex() ?? 0;
+    let next: number | null = current;
+
+    switch (event.key) {
+      case 'ArrowRight':
+        next = Math.min(last, current + 1);
+        break;
+      case 'ArrowLeft':
+        next = Math.max(0, current - 1);
+        break;
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = last;
+        break;
+      case 'Escape':
+        next = null;
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    this.hoverIndex.set(next);
+  }
+
+  clearHover(): void {
+    this.hoverIndex.set(null);
   }
 }

@@ -9,11 +9,10 @@
     </div>
 
     <div class="login-card surface-strong fade-in">
-      <span class="badge badge-primary">Administrator access</span>
-      <h1>Sign in</h1>
-      <p class="login-subtitle">
-        Use your QuantumCart administrator credentials. Customer accounts cannot access this console.
-      </p>
+      <header class="login-heading">
+        <span class="login-eyebrow">Administrator access</span>
+        <h1>Sign in</h1>
+      </header>
 
       <form class="auth-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <div class="field">

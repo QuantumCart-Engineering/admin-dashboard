@@ -1,102 +1,223 @@
-<section class="page-head">
+<section class="page-head dashboard-head">
   <div class="page-head__text">
     <h1>Dashboard</h1>
-    <p>
-      Business performance for the selected period. Revenue reflects confirmed orders; refunds and
-      category-level sales are not available yet.
+    <p class="dashboard-head__subtitle">
+      Performance for <span class="cell-strong">{{ rangeLabel() }}</span>
+      <span class="dashboard-head__dot" aria-hidden="true">·</span>
+      KPI trends vs previous period
     </p>
   </div>
   <div class="page-head__actions">
-    <a class="btn ghost" routerLink="/reports">Reports &amp; export</a>
-    <button class="btn" type="button" (click)="refresh()">Refresh</button>
+    <a class="btn ghost small" routerLink="/reports">Reports &amp; export</a>
+    <button
+      class="btn small"
+      type="button"
+      (click)="refresh()"
+      [disabled]="loading() || productLoading()"
+    >
+      {{ loading() || productLoading() ? 'Refreshing…' : 'Refresh' }}
+    </button>
   </div>
 </section>
 
-<div class="surface range-toolbar">
+<div class="surface range-toolbar dashboard-toolbar">
   <app-range-bar [value]="range()" (valueChange)="onRangeChange($event)" />
-  <div class="segmented" role="group" aria-label="Chart granularity">
-    <button type="button" [class.active]="bucket() === 'day'" (click)="setBucket('day')">Day</button>
-    <button type="button" [class.active]="bucket() === 'month'" (click)="setBucket('month')">
-      Month
-    </button>
+  <div class="dashboard-toolbar__controls">
+    <span class="toolbar-label">Group by</span>
+    <div class="segmented" role="group" aria-label="Chart granularity">
+      <button
+        type="button"
+        [class.active]="bucket() === 'day'"
+        [attr.aria-pressed]="bucket() === 'day'"
+        (click)="setBucket('day')"
+      >
+        Day
+      </button>
+      <button
+        type="button"
+        [class.active]="bucket() === 'month'"
+        [attr.aria-pressed]="bucket() === 'month'"
+        (click)="setBucket('month')"
+      >
+        Month
+      </button>
+    </div>
   </div>
 </div>
 
 <div class="stat-grid kpi-grid">
-  <div class="surface stat-card">
-    <span class="stat-card__label">Gross sales</span>
+  <article class="surface stat-card kpi-card kpi-card--sales">
+    <div class="kpi-card__head">
+      <span class="stat-card__label">Gross sales</span>
+      <span class="kpi-card__badge">Revenue</span>
+    </div>
     @if (loading()) {
-      <app-skeleton height="2.1rem" />
+      <app-skeleton height="1.75rem" />
+      <app-skeleton height="0.9rem" width="70%" />
     } @else {
       <span class="stat-card__value">{{ money(orderSummary()?.grossSales ?? 0) }}</span>
+      @if (grossSalesTrend(); as trend) {
+        <span
+          class="kpi-trend"
+          [class.kpi-trend--positive]="trend.positive === true"
+          [class.kpi-trend--negative]="trend.positive === false"
+          [attr.aria-label]="trend.directionLabel + ' ' + trend.text + ' ' + comparisonLabel()"
+        >
+          <span class="kpi-trend__arrow" aria-hidden="true">{{ trend.direction === 'up' ? '↑' : trend.direction === 'down' ? '↓' : '→' }}</span>
+          {{ trend.text }}
+          <span class="kpi-trend__context">{{ comparisonLabel() }}</span>
+        </span>
+      } @else {
+        <span class="stat-card__hint">No prior comparison.</span>
+      }
     }
-    <span class="stat-card__hint">Confirmed orders in range.</span>
-  </div>
+    <span class="stat-card__hint">Confirmed orders only</span>
+  </article>
 
-  <div class="surface stat-card">
-    <span class="stat-card__label">Confirmed orders</span>
+  <article class="surface stat-card kpi-card kpi-card--orders">
+    <div class="kpi-card__head">
+      <span class="stat-card__label">Confirmed orders</span>
+      <span class="kpi-card__badge">Orders</span>
+    </div>
     @if (loading()) {
-      <app-skeleton height="2.1rem" />
+      <app-skeleton height="1.75rem" />
+      <app-skeleton height="0.9rem" width="70%" />
     } @else {
       <span class="stat-card__value">{{ countFormatter(orderSummary()?.confirmedOrders ?? 0) }}</span>
+      @if (confirmedOrdersTrend(); as trend) {
+        <span
+          class="kpi-trend"
+          [class.kpi-trend--positive]="trend.positive === true"
+          [class.kpi-trend--negative]="trend.positive === false"
+          [attr.aria-label]="trend.directionLabel + ' ' + trend.text + ' ' + comparisonLabel()"
+        >
+          <span class="kpi-trend__arrow" aria-hidden="true">{{ trend.direction === 'up' ? '↑' : trend.direction === 'down' ? '↓' : '→' }}</span>
+          {{ trend.text }}
+          <span class="kpi-trend__context">{{ comparisonLabel() }}</span>
+        </span>
+      } @else {
+        <span class="stat-card__hint">No prior comparison.</span>
+      }
     }
-    <span class="stat-card__hint">Excludes pending and cancelled.</span>
-  </div>
+    <span class="stat-card__hint">Excludes pending/cancelled</span>
+  </article>
 
-  <div class="surface stat-card">
-    <span class="stat-card__label">Average order value</span>
+  <article class="surface stat-card kpi-card kpi-card--aov">
+    <div class="kpi-card__head">
+      <span class="stat-card__label">Avg. order value</span>
+      <span class="kpi-card__badge">AOV</span>
+    </div>
     @if (loading()) {
-      <app-skeleton height="2.1rem" />
+      <app-skeleton height="1.75rem" />
+      <app-skeleton height="0.9rem" width="70%" />
     } @else {
       <span class="stat-card__value">{{ money(orderSummary()?.averageOrderValue ?? 0) }}</span>
+      @if (averageOrderTrend(); as trend) {
+        <span
+          class="kpi-trend"
+          [class.kpi-trend--positive]="trend.positive === true"
+          [class.kpi-trend--negative]="trend.positive === false"
+          [attr.aria-label]="trend.directionLabel + ' ' + trend.text + ' ' + comparisonLabel()"
+        >
+          <span class="kpi-trend__arrow" aria-hidden="true">{{ trend.direction === 'up' ? '↑' : trend.direction === 'down' ? '↓' : '→' }}</span>
+          {{ trend.text }}
+          <span class="kpi-trend__context">{{ comparisonLabel() }}</span>
+        </span>
+      } @else {
+        <span class="stat-card__hint">No prior comparison.</span>
+      }
     }
-    <span class="stat-card__hint">Gross sales ÷ confirmed orders.</span>
-  </div>
+    <span class="stat-card__hint">Gross sales ÷ confirmed orders</span>
+  </article>
 
-  <div class="surface stat-card">
-    <span class="stat-card__label">Payment success rate</span>
+  <article class="surface stat-card kpi-card kpi-card--payments">
+    <div class="kpi-card__head">
+      <span class="stat-card__label">Payment success</span>
+      <span class="kpi-card__badge">Payments</span>
+    </div>
     @if (loading()) {
-      <app-skeleton height="2.1rem" />
+      <app-skeleton height="1.75rem" />
+      <app-skeleton height="0.9rem" width="70%" />
     } @else {
       <span class="stat-card__value">{{ (paymentSummary()?.successRate ?? 0).toFixed(1) }}%</span>
+      @if (successRateTrend(); as trend) {
+        <span
+          class="kpi-trend"
+          [class.kpi-trend--positive]="trend.positive === true"
+          [class.kpi-trend--negative]="trend.positive === false"
+          [attr.aria-label]="trend.directionLabel + ' ' + trend.text + ' ' + comparisonLabel()"
+        >
+          <span class="kpi-trend__arrow" aria-hidden="true">{{ trend.direction === 'up' ? '↑' : trend.direction === 'down' ? '↓' : '→' }}</span>
+          {{ trend.text }}
+          <span class="kpi-trend__context">{{ comparisonLabel() }}</span>
+        </span>
+      } @else {
+        <span class="stat-card__hint">No prior comparison.</span>
+      }
     }
-    <span class="stat-card__hint">Success ÷ (success + failed).</span>
-  </div>
+    <span class="stat-card__hint">Successful ÷ attempted</span>
+  </article>
 
-  <div class="surface stat-card">
-    <span class="stat-card__label">New customers</span>
+  <article class="surface stat-card kpi-card kpi-card--customers">
+    <div class="kpi-card__head">
+      <span class="stat-card__label">New customers</span>
+      <span class="kpi-card__badge">Growth</span>
+    </div>
     @if (loading()) {
-      <app-skeleton height="2.1rem" />
+      <app-skeleton height="1.75rem" />
+      <app-skeleton height="0.9rem" width="70%" />
     } @else {
       <span class="stat-card__value">{{ countFormatter(customerSummary()?.newCustomers ?? 0) }}</span>
+      @if (newCustomersTrend(); as trend) {
+        <span
+          class="kpi-trend"
+          [class.kpi-trend--positive]="trend.positive === true"
+          [class.kpi-trend--negative]="trend.positive === false"
+          [attr.aria-label]="trend.directionLabel + ' ' + trend.text + ' ' + comparisonLabel()"
+        >
+          <span class="kpi-trend__arrow" aria-hidden="true">{{ trend.direction === 'up' ? '↑' : trend.direction === 'down' ? '↓' : '→' }}</span>
+          {{ trend.text }}
+          <span class="kpi-trend__context">{{ comparisonLabel() }}</span>
+        </span>
+      } @else {
+        <span class="stat-card__hint">No prior comparison.</span>
+      }
     }
-    <span class="stat-card__hint">Registered in the selected range.</span>
-  </div>
+    <span class="stat-card__hint">Registered in selected range</span>
+  </article>
 
-  <div class="surface stat-card">
-    <span class="stat-card__label">Active products</span>
+  <article class="surface stat-card kpi-card kpi-card--inventory">
+    <div class="kpi-card__head">
+      <span class="stat-card__label">Inventory alerts</span>
+      <span class="kpi-card__badge">Stock</span>
+    </div>
     @if (productLoading()) {
-      <app-skeleton height="2.1rem" />
+      <app-skeleton height="1.75rem" />
+      <app-skeleton height="0.9rem" width="70%" />
     } @else {
-      <span class="stat-card__value">{{ countFormatter(productSummary()?.activeProducts ?? 0) }}</span>
+      <span class="stat-card__value">{{ countFormatter(inventoryAlerts()) }}</span>
+      <span class="kpi-trend kpi-trend--warning">
+        {{ countFormatter(productSummary()?.activeLowStock ?? 0) }} low ·
+        {{ countFormatter(productSummary()?.activeOutOfStock ?? 0) }} out
+      </span>
     }
-    <span class="stat-card__hint">Visible on the storefront.</span>
-  </div>
+    <span class="stat-card__hint">Active catalogue stock levels</span>
+  </article>
 </div>
 
-<div class="chart-layout">
+<div class="chart-layout chart-layout--main">
   <section class="surface chart-card">
     <header class="chart-card__head">
       <div>
-        <h2>Gross sales over time</h2>
-        <p>Confirmed orders only.</p>
+        <h2>Gross sales trend</h2>
+        <p>Confirmed order value, grouped by {{ bucket() }}.</p>
       </div>
     </header>
     <app-line-chart
       [labels]="periodLabels"
       [series]="grossSalesSeries"
       [formatValue]="moneyFormatter"
-      [height]="260"
+      [height]="220"
       ariaLabel="Gross sales over time"
       emptyMessage="No confirmed sales in this period."
     />
@@ -105,32 +226,33 @@
   <section class="surface chart-card">
     <header class="chart-card__head">
       <div>
-        <h2>Order status</h2>
-        <p>Distribution across all statuses.</p>
+        <h2>Order value mix</h2>
+        <p>Confirmed, pending and cancelled value.</p>
       </div>
     </header>
     <app-donut-chart
-      [segments]="orderStatusSegments"
-      [centerValue]="totalOrdersLabel"
-      centerLabel="orders"
-      ariaLabel="Order status distribution"
-      emptyMessage="No orders in this period."
+      [segments]="orderValueSegments()"
+      [centerValue]="orderValueTotalLabel()"
+      [formatValue]="compactMoney"
+      centerLabel="total value"
+      ariaLabel="Order value mix"
+      emptyMessage="No order value in this period."
     />
   </section>
 </div>
 
-<div class="chart-layout">
+<div class="chart-layout chart-layout--main">
   <section class="surface chart-card">
     <header class="chart-card__head">
       <div>
-        <h2>Orders over time</h2>
+        <h2>Orders trend</h2>
         <p>All orders versus confirmed orders.</p>
       </div>
     </header>
     <app-line-chart
       [labels]="periodLabels"
       [series]="orderSeries"
-      [height]="260"
+      [height]="220"
       [formatValue]="countFormatter"
       ariaLabel="Orders over time"
       emptyMessage="No orders in this period."
@@ -140,13 +262,74 @@
   <section class="surface chart-card">
     <header class="chart-card__head">
       <div>
+        <h2>Order status</h2>
+        <p>Distribution across order statuses.</p>
+      </div>
+    </header>
+    <app-donut-chart
+      [segments]="orderStatusSegments"
+      [centerValue]="totalOrdersLabel"
+      [formatValue]="countFormatter"
+      centerLabel="orders"
+      ariaLabel="Order status distribution"
+      emptyMessage="No orders in this period."
+    />
+  </section>
+</div>
+
+<div class="chart-layout chart-layout--main">
+  <section class="surface chart-card">
+    <header class="chart-card__head">
+      <div>
+        <h2>{{ paymentView() === 'amount' ? 'Payment value trend' : 'Payment outcomes' }}</h2>
+        <p>
+          {{
+            paymentView() === 'amount'
+              ? 'Successful gateway amount over time.'
+              : 'Successful versus failed payment attempts.'
+          }}
+        </p>
+      </div>
+      <div class="segmented" role="group" aria-label="Payment chart metric">
+        <button
+          type="button"
+          [class.active]="paymentView() === 'outcomes'"
+          [attr.aria-pressed]="paymentView() === 'outcomes'"
+          (click)="setPaymentView('outcomes')"
+        >
+          Outcomes
+        </button>
+        <button
+          type="button"
+          [class.active]="paymentView() === 'amount'"
+          [attr.aria-pressed]="paymentView() === 'amount'"
+          (click)="setPaymentView('amount')"
+        >
+          Amount
+        </button>
+      </div>
+    </header>
+    <app-line-chart
+      [labels]="paymentPeriodLabels"
+      [series]="paymentSeries"
+      [height]="220"
+      [formatValue]="paymentValueFormatter"
+      ariaLabel="Payment performance over time"
+      emptyMessage="No payment activity in this period."
+    />
+  </section>
+
+  <section class="surface chart-card">
+    <header class="chart-card__head">
+      <div>
         <h2>Payment status</h2>
-        <p>Gateway payment outcomes.</p>
+        <p>Gateway outcomes in selected range.</p>
       </div>
     </header>
     <app-donut-chart
       [segments]="paymentStatusSegments"
       [centerValue]="paymentTotalLabel"
+      [formatValue]="countFormatter"
       centerLabel="payments"
       ariaLabel="Payment status distribution"
       emptyMessage="No payments in this period."
@@ -154,121 +337,124 @@
   </section>
 </div>
 
-<section class="surface chart-card">
-  <header class="chart-card__head">
-    <div>
-      <h2>Payment outcomes over time</h2>
-      <p>Successful versus failed payment attempts.</p>
-    </div>
-  </header>
-  <app-line-chart
-    [labels]="paymentPeriodLabels"
-    [series]="paymentSeries"
-    [height]="240"
-    [formatValue]="countFormatter"
-    ariaLabel="Payment outcomes over time"
-    emptyMessage="No payment activity in this period."
-  />
-</section>
-
 <section class="surface chart-card report-section">
   <header class="chart-card__head">
     <div>
       <h2>Top products</h2>
-      <p>Best sellers by revenue in the selected range.</p>
+      <p>Best sellers by revenue in {{ rangeLabel() }}.</p>
     </div>
-    <a class="btn ghost small" routerLink="/reports">View as table</a>
+    <a class="btn ghost small" routerLink="/reports">View full report</a>
   </header>
 
   @if (loading()) {
-    <app-skeleton height="14rem" />
+    <app-skeleton height="12rem" />
   } @else if (topProducts().length === 0) {
     <app-empty-state
       title="No product sales yet"
       subtitle="Once orders with line items are confirmed, your best sellers will appear here."
     />
   } @else {
-    <app-bar-chart
-      [items]="topProductBars"
-      [height]="280"
-      [formatValue]="compactMoney"
-      ariaLabel="Top products by revenue"
-    />
-    <div class="table-wrap">
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Product</th>
-            <th>SKU</th>
-            <th>Units sold</th>
-            <th>Revenue</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (product of topProducts(); track product.productId) {
+    <div class="top-products-layout">
+      <div class="top-products-chart">
+        <app-bar-chart
+          [items]="topProductBars"
+          [height]="230"
+          [formatValue]="compactMoney"
+          ariaLabel="Top products by revenue"
+        />
+      </div>
+      <div class="table-wrap top-products-table">
+        <table class="table table--compact">
+          <thead>
             <tr>
-              <td class="cell-strong">{{ product.productName }}</td>
-              <td class="cell-mono">{{ product.sku }}</td>
-              <td>{{ countFormatter(product.unitsSold) }}</td>
-              <td>{{ money(product.revenue) }}</td>
+              <th>Product</th>
+              <th>SKU</th>
+              <th class="col-num">Units</th>
+              <th class="col-num">Revenue</th>
             </tr>
-          }
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            @for (product of topProducts(); track product.productId) {
+              <tr>
+                <td class="cell-strong">{{ product.productName }}</td>
+                <td class="cell-mono">{{ product.sku }}</td>
+                <td class="col-num">{{ countFormatter(product.unitsSold) }}</td>
+                <td class="col-num">{{ money(product.revenue) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
     </div>
   }
 </section>
 
-<section class="stat-grid kpi-grid report-section">
-  <div class="surface stat-card">
-    <span class="stat-card__label">Active products</span>
-    @if (productLoading()) {
-      <app-skeleton height="2.1rem" />
-    } @else {
-      <span class="stat-card__value">{{ countFormatter(productSummary()?.activeProducts ?? 0) }}</span>
-    }
-    <span class="stat-card__hint">Published on the storefront.</span>
-  </div>
+<section class="surface chart-card report-section">
+  <header class="chart-card__head">
+    <div>
+      <h2>Inventory health</h2>
+      <p>Active catalogue stock levels.</p>
+    </div>
+    <label class="threshold-control">
+      <span>Low-stock threshold</span>
+      <select class="select select--sm" [value]="lowStockThreshold()" (change)="onThresholdChange($event)">
+        @for (option of thresholdOptions; track option) {
+          <option [value]="option">{{ option }} units</option>
+        }
+      </select>
+    </label>
+  </header>
 
-  <div class="surface stat-card">
-    <span class="stat-card__label">Inactive products</span>
-    @if (productLoading()) {
-      <app-skeleton height="2.1rem" />
-    } @else {
-      <span class="stat-card__value">{{ countFormatter(productSummary()?.inactiveProducts ?? 0) }}</span>
-    }
-    <span class="stat-card__hint">Hidden from the storefront.</span>
-  </div>
-
-  <div class="surface stat-card">
-    <span class="stat-card__label">Low stock</span>
-    @if (productLoading()) {
-      <app-skeleton height="2.1rem" />
-    } @else {
-      <span class="stat-card__value">{{ countFormatter(productSummary()?.activeLowStock ?? 0) }}</span>
-    }
-    <span class="stat-card__hint">Active items at or below the threshold.</span>
-  </div>
-
-  <div class="surface stat-card">
-    <span class="stat-card__label">Out of stock</span>
-    @if (productLoading()) {
-      <app-skeleton height="2.1rem" />
-    } @else {
-      <span class="stat-card__value">{{ countFormatter(productSummary()?.activeOutOfStock ?? 0) }}</span>
-    }
-    <span class="stat-card__hint">Active items with zero stock.</span>
-  </div>
-
-  <div class="surface stat-card">
-    <span class="stat-card__label">Categories</span>
-    @if (productLoading()) {
-      <app-skeleton height="2.1rem" />
-    } @else {
-      <span class="stat-card__value">{{ countFormatter(productSummary()?.totalCategories ?? 0) }}</span>
-    }
-    <span class="stat-card__hint">Total category groups.</span>
-  </div>
+  @if (productLoading()) {
+    <app-skeleton height="10rem" />
+  } @else if (!productSummary()) {
+    <app-empty-state
+      title="Catalogue summary unavailable"
+      subtitle="The product reporting API could not be reached. Try refreshing the dashboard."
+    />
+  } @else {
+    <div class="inventory-layout">
+      <div class="inventory-chart">
+        <app-donut-chart
+          [segments]="stockHealthSegments()"
+          [centerValue]="stockAvailability().toFixed(0) + '%'"
+          [formatValue]="countFormatter"
+          centerLabel="in stock"
+          ariaLabel="Active product stock health"
+          emptyMessage="No active products with stock data."
+        />
+      </div>
+      <div class="inventory-metrics">
+        <div class="inventory-metric">
+          <span class="inventory-metric__label">Active products</span>
+          <span class="inventory-metric__value">{{ countFormatter(productSummary()?.activeProducts ?? 0) }}</span>
+          <span class="inventory-metric__hint">Across active categories</span>
+        </div>
+        <div class="inventory-metric inventory-metric--success">
+          <span class="inventory-metric__label">In stock</span>
+          <span class="inventory-metric__value">{{ countFormatter(productSummary()?.activeInStock ?? 0) }}</span>
+          <span class="inventory-metric__hint">Above threshold</span>
+        </div>
+        <div class="inventory-metric inventory-metric--warning">
+          <span class="inventory-metric__label">Low stock</span>
+          <span class="inventory-metric__value">{{ countFormatter(productSummary()?.activeLowStock ?? 0) }}</span>
+          <span class="inventory-metric__hint">At/below threshold</span>
+        </div>
+        <div class="inventory-metric inventory-metric--error">
+          <span class="inventory-metric__label">Out of stock</span>
+          <span class="inventory-metric__value">{{ countFormatter(productSummary()?.activeOutOfStock ?? 0) }}</span>
+          <span class="inventory-metric__hint">Zero stock</span>
+        </div>
+        <div class="inventory-metric inventory-metric--wide">
+          <span class="inventory-metric__label">Catalogue coverage</span>
+          <span class="inventory-metric__value">
+            {{ countFormatter(productSummary()?.activeCategories ?? 0) }} / {{ countFormatter(productSummary()?.totalCategories ?? 0) }}
+          </span>
+          <span class="inventory-metric__hint">Active categories of total</span>
+        </div>
+      </div>
+    </div>
+  }
 </section>
 
 <div class="data-unavailable" role="note">
@@ -278,7 +464,8 @@
     <circle cx="12" cy="16.4" r="1" fill="currentColor" />
   </svg>
   <span>
-    Category-level sales and refund totals are not available yet. Stock metrics are derived from
-    product records because the inventory service is currently offline.
+    Category-level sales and refund totals are not exposed by the current reporting APIs. Inventory
+    health is derived from product stock records; live reservation and movement analytics are not
+    available.
   </span>
 </div>

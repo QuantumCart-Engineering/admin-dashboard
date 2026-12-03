@@ -29,10 +29,13 @@ export class AdminShell {
 
   readonly navItems: NavItem[] = [
     { label: 'Dashboard', link: '/dashboard', icon: 'grid' },
+    { label: 'Orders', link: '/orders', icon: 'orders' },
     { label: 'Reports', link: '/reports', icon: 'report' },
     { label: 'Products', link: '/products', icon: 'box' },
     { label: 'Categories', link: '/categories', icon: 'tag' },
+    { label: 'Users', link: '/users', icon: 'users' },
     { label: 'Inventory', link: '/inventory', icon: 'layers' },
+    { label: 'System Administration', link: '/system-administration', icon: 'shield' },
   ];
 
   private readonly _pageTitle = signal('Dashboard');
