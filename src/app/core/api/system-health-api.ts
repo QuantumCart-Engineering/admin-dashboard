@@ -1,7 +1,8 @@
 import { inject, Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { API_BASE_URL } from '../config/app-config';
+import { SILENT_ERROR } from '../interceptors/http-context';
 import type { ApiSuccess } from '../models/api';
 import type { SystemHealthReport } from '../models/system-health';
 
@@ -12,7 +13,9 @@ export class SystemHealthApi {
 
   getHealth(): Observable<SystemHealthReport> {
     return this.http
-      .get<ApiSuccess<SystemHealthReport>>(`${this.baseUrl}/api/v1/admin/system/health`)
+      .get<ApiSuccess<SystemHealthReport>>(`${this.baseUrl}/api/v1/admin/system/health`, {
+        context: new HttpContext().set(SILENT_ERROR, true),
+      })
       .pipe(map((res) => res.data));
   }
 }

@@ -51,14 +51,13 @@ export class SystemAdminPage {
     }
 
     this.secondsUntilRefresh.set(this.pollSeconds);
-    if (this.report()) this.load(false, true);
+    this.load(false, true);
   }
 
   load(manual = false, silent = false): void {
     this.secondsUntilRefresh.set(this.pollSeconds);
     if (manual) this.refreshing.set(true);
     if (!silent && !this.report()) this.loading.set(true);
-    this.error.set(null);
 
     this.api
       .getHealth()
@@ -69,16 +68,72 @@ export class SystemAdminPage {
         }),
       )
       .subscribe({
-        next: (report) => this.report.set(report),
+        next: (report) => {
+          this.error.set(null);
+          this.report.set(report);
+        },
         error: (err) => {
           const fallback = 'Unable to load system health.';
           const extracted = extractErrorMessage((err as { error?: unknown })?.error ?? err);
           const message =
             extracted === 'Unexpected error. Please try again later.' ? fallback : extracted;
-          this.error.set(message);
+          const current = this.report();
+          if (current) {
+            this.report.set(this.markGatewayUnreachable(current, message));
+            this.error.set(null);
+          } else {
+            this.error.set(message);
+          }
           if (manual) this.notify.showError(message);
         },
       });
+  }
+
+  private markGatewayUnreachable(report: SystemHealthReport, message: string): SystemHealthReport {
+    const checkedAt = new Date().toISOString();
+    const previous = report.gateway.recentError;
+    const since = previous?.message === message ? previous.since : checkedAt;
+    const gateway = {
+      ...report.gateway,
+      status: 'unhealthy' as const,
+      availability: 'inactive' as const,
+      uptimeSeconds: null,
+      uptimeAvailable: false,
+      lastCheckedAt: checkedAt,
+      responseTimeMs: null,
+      recentError: {
+        message,
+        since,
+        durationMs: Math.max(0, Date.parse(checkedAt) - Date.parse(since)),
+      },
+      errorHistoryAvailable: true,
+    };
+
+    const services = report.services.map((svc) => ({
+      ...svc,
+      status: 'unknown' as const,
+      availability: 'unknown' as const,
+      lastCheckedAt: null,
+      responseTimeMs: null,
+      statusCode: null,
+      recentError: null,
+    }));
+
+    return {
+      ...report,
+      gateway,
+      overview: {
+        totalServices: services.length,
+        healthyServices: 0,
+        unhealthyServices: 0,
+        inactiveServices: 0,
+        unknownServices: services.length,
+        gatewayStatus: 'unhealthy',
+      },
+      services,
+      downstreamChecksPerformed: false,
+      checkedAt,
+    };
   }
 
   statusLabel(status: string): string {
@@ -89,6 +144,18 @@ export class SystemAdminPage {
     return 'Unknown';
   }
 
+  availabilityLabel(availability: string): string {
+    if (availability === 'active') return 'Active';
+    if (availability === 'inactive') return 'Inactive';
+    return 'Unavailable';
+  }
+
+  healthStatusLabel(status: string, gatewayDown = false): string {
+    if (status === 'healthy') return 'Healthy';
+    if (status === 'unhealthy') return 'Unhealthy';
+    return gatewayDown ? 'Not verifiable' : 'Unknown';
+  }
+
   statusTone(service: Pick<MonitoredService, 'status' | 'availability'>): StatusTone {
     // Tone follows the health status. Availability is a separate fact and only
     // acts as a fallback when the health status itself is unknown.
@@ -96,6 +163,10 @@ export class SystemAdminPage {
     if (service.status === 'unhealthy') return 'unhealthy';
     if (service.availability === 'inactive') return 'inactive';
     return 'unknown';
+  }
+
+  isGatewayUnreachable(report: SystemHealthReport | null = this.report()): boolean {
+    return report?.gateway.status === 'unhealthy' && report.gateway.availability === 'inactive';
   }
 
   hasUptime(service: MonitoredService | SystemHealthReport['gateway']): boolean {

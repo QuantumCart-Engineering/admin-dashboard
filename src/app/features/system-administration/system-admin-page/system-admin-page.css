@@ -74,9 +74,11 @@
 .fact__value { display: block; margin-top: 5px; font-size: 14px; font-weight: 600; color: #0f172a; line-height: 1.35; word-break: break-word; }
 
 .service-card__error { padding: 14px; background: #fff7f7; border: 1px solid #fecaca; border-radius: 12px; }
+.service-card__error--muted { background: #fffbeb; border-color: #fde68a; }
 .service-card__error-head { display: flex; justify-content: space-between; gap: 10px; align-items: center; margin-bottom: 6px; }
 .error-duration { font-size: 12px; font-weight: 600; color: #b91c1c; white-space: nowrap; }
 .service-card__error-msg { margin: 0; font-size: 13px; line-height: 1.5; color: #991b1b; font-weight: 500; word-break: break-word; }
+.service-card__error--muted .service-card__error-msg { color: #92400e; }
 .service-card__error-since { margin: 6px 0 0; font-size: 12px; color: #b91c1c; }
 
 @media (max-width: 1200px) { .overview-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

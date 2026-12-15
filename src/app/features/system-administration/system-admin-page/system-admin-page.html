@@ -68,7 +68,7 @@
         }
         <div class="fact">
           <span class="fact__label">Downstream Checks</span>
-          <span class="fact__value">{{ r.downstreamChecksPerformed ? 'Completed' : 'Not performed' }}</span>
+          <span class="fact__value">{{ r.downstreamChecksPerformed ? 'Completed' : 'Not verifiable (gateway unavailable)' }}</span>
         </div>
       </div>
     </section>
@@ -95,9 +95,9 @@
         <p class="stat-card__meta">Not currently active</p>
       </article>
       <article class="stat-card" data-status="unknown">
-        <p class="stat-card__label">Unknown</p>
+        <p class="stat-card__label">Unavailable</p>
         <p class="stat-card__value">{{ r.overview.unknownServices }}</p>
-        <p class="stat-card__meta">No assumed status</p>
+        <p class="stat-card__meta">Not verifiable while gateway is down</p>
       </article>
     </section>
 
@@ -109,75 +109,67 @@
         </div>
       </div>
 
-      @if (!r.downstreamChecksPerformed) {
-        <div class="state-card state-card--inline">
-          <p class="state-card__title">Downstream checks not performed</p>
-          <p class="state-card__text">Gateway health must be confirmed before downstream services are checked.</p>
-        </div>
-      } @else {
-        <div class="service-grid">
-          @for (svc of services(); track trackByName($index, svc)) {
-            <article class="service-card" [attr.data-status]="statusTone(svc)">
-              <div class="service-card__head">
-                <div class="service-card__identity">
-                  <h4>{{ svc.displayName }}</h4>
-                  <p class="service-card__path">{{ svc.healthPath }}</p>
-                </div>
-                <span class="status-badge" [attr.data-status]="statusTone(svc)">
-                  <span class="status-dot" aria-hidden="true"></span>
-                  {{ statusLabel(svc.status) }}
-                </span>
+      <div class="service-grid">
+        @for (svc of services(); track trackByName($index, svc)) {
+          <article class="service-card" [attr.data-status]="statusTone(svc)">
+            <div class="service-card__head">
+              <div class="service-card__identity">
+                <h4>{{ svc.displayName }}</h4>
+                <p class="service-card__path">{{ svc.healthPath }}</p>
               </div>
+              <span class="status-badge" [attr.data-status]="statusTone(svc)">
+                <span class="status-dot" aria-hidden="true"></span>
+                {{ healthStatusLabel(svc.status, isGatewayUnreachable(r)) }}
+              </span>
+            </div>
 
-              <div class="service-card__facts">
+            <div class="service-card__facts">
+              <div class="fact">
+                <span class="fact__label">Availability</span>
+                <span class="fact__value">{{ availabilityLabel(svc.availability) }}</span>
+              </div>
+              <div class="fact">
+                <span class="fact__label">Last Checked</span>
+                <span class="fact__value">{{ svc.lastCheckedAt ? (svc.lastCheckedAt | date:'mediumTime') : '—' }}</span>
+              </div>
+              @if (uptimeLabel(svc); as uptime) {
                 <div class="fact">
-                  <span class="fact__label">Availability</span>
-                  <span class="fact__value">{{ statusLabel(svc.availability) }}</span>
-                </div>
-                @if (svc.lastCheckedAt) {
-                  <div class="fact">
-                    <span class="fact__label">Last Checked</span>
-                    <span class="fact__value">{{ svc.lastCheckedAt | date:'mediumTime' }}</span>
-                  </div>
-                }
-                @if (uptimeLabel(svc); as uptime) {
-                  <div class="fact">
-                    <span class="fact__label">Uptime</span>
-                    <span class="fact__value">{{ uptime }}</span>
-                  </div>
-                }
-                @if (responseTimeLabel(svc); as responseTime) {
-                  <div class="fact">
-                    <span class="fact__label">Response Time</span>
-                    <span class="fact__value">{{ responseTime }}</span>
-                  </div>
-                }
-                @if (hasStatusCode(svc)) {
-                  <div class="fact">
-                    <span class="fact__label">Status Code</span>
-                    <span class="fact__value">{{ svc.statusCode }}</span>
-                  </div>
-                }
-              </div>
-
-              @if (hasRecentError(svc)) {
-                <div class="service-card__error">
-                  <div class="service-card__error-head">
-                    <p class="fact__label">Recent Error</p>
-                    @if (errorDurationLabel(svc); as duration) {
-                      <span class="error-duration">Observed {{ duration }}</span>
-                    }
-                  </div>
-                  <p class="service-card__error-msg">{{ svc.recentError?.message }}</p>
-                  @if (svc.recentError?.since) {
-                    <p class="service-card__error-since">Since {{ svc.recentError?.since | date:'medium' }}</p>
-                  }
+                  <span class="fact__label">Uptime</span>
+                  <span class="fact__value">{{ uptime }}</span>
                 </div>
               }
-            </article>
-          }
-        </div>
-      }
+              <div class="fact">
+                <span class="fact__label">Response Time</span>
+                <span class="fact__value">{{ responseTimeLabel(svc) ?? '—' }}</span>
+              </div>
+              <div class="fact">
+                <span class="fact__label">Status Code</span>
+                <span class="fact__value">{{ hasStatusCode(svc) ? svc.statusCode : '—' }}</span>
+              </div>
+            </div>
+
+            @if (hasRecentError(svc)) {
+              <div class="service-card__error">
+                <div class="service-card__error-head">
+                  <p class="fact__label">Recent Error</p>
+                  @if (errorDurationLabel(svc); as duration) {
+                    <span class="error-duration">Observed {{ duration }}</span>
+                  }
+                </div>
+                <p class="service-card__error-msg">{{ svc.recentError?.message }}</p>
+                @if (svc.recentError?.since) {
+                  <p class="service-card__error-since">Since {{ svc.recentError?.since | date:'medium' }}</p>
+                }
+              </div>
+            } @else if (isGatewayUnreachable(r)) {
+              <div class="service-card__error service-card__error--muted">
+                <p class="fact__label">Status</p>
+                <p class="service-card__error-msg">Health cannot be verified while API Gateway is unavailable.</p>
+              </div>
+            }
+          </article>
+        }
+      </div>
     </section>
   }
 </section>

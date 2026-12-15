@@ -37,13 +37,13 @@ export interface GatewayHealth {
   name: 'api-gateway';
   displayName: string;
   status: ServiceHealthStatus;
-  availability: 'active';
-  uptimeSeconds: number;
-  uptimeAvailable: true;
+  availability: AvailabilityStatus;
+  uptimeSeconds: number | null;
+  uptimeAvailable: boolean;
   lastCheckedAt: string;
   responseTimeMs: number | null;
-  recentError: null;
-  errorHistoryAvailable: false;
+  recentError: ObservedErrorState | null;
+  errorHistoryAvailable: boolean;
 }
 
 export interface SystemHealthReport {
